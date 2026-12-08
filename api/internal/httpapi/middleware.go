@@ -2,12 +2,12 @@ package httpapi
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"time"
+
+	"github.com/ijames123456/marketplace/api/internal/httpapi/httpx"
 )
 
 // middleware wraps a handler with extra behaviour.
@@ -20,45 +20,6 @@ func chain(h http.Handler, mws ...middleware) http.Handler {
 		h = mws[i](h)
 	}
 	return h
-}
-
-// ---- request ID: a request-scoped value carried in the context -------------
-
-// ctxKey is an unexported type, so no other package can create the same key
-// and accidentally overwrite our value (a plain string key could collide).
-type ctxKey struct{}
-
-var requestIDKey ctxKey
-
-// RequestID returns the ID that withRequestID stored in ctx, or "" if none.
-// ctx is usually r.Context().
-func RequestID(ctx context.Context) string {
-	id, _ := ctx.Value(requestIDKey).(string)
-	return id
-}
-
-// withRequestID always generates its own ID. We deliberately ignore any
-// X-Request-ID sent by the client: accepting it would let a caller inject
-// arbitrary text into our logs.
-//
-// next is the wrapped handler. The returned handler sets the X-Request-ID
-// header and stores the ID in the request context before calling next.
-func withRequestID(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := newRequestID()
-		w.Header().Set("X-Request-ID", id)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey, id)))
-	})
-}
-
-// newRequestID returns 16 random hex characters, or "unknown" if the random
-// source fails (a missing ID must not fail the request).
-func newRequestID() string {
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "unknown"
-	}
-	return hex.EncodeToString(b[:])
 }
 
 // ---- access log -------------------------------------------------------------
@@ -115,7 +76,7 @@ func serveAndLog(logger *slog.Logger, next http.Handler, w http.ResponseWriter, 
 		slog.String("path", r.URL.Path),
 		slog.Int("status", rec.status),
 		slog.Int64("duration_ms", time.Since(start).Milliseconds()),
-		slog.String("request_id", RequestID(r.Context())),
+		slog.String("request_id", httpx.RequestID(r.Context())),
 	)
 }
 
@@ -148,9 +109,9 @@ func recoverPanic(logger *slog.Logger, w http.ResponseWriter, r *http.Request) {
 	logger.LogAttrs(r.Context(), slog.LevelError, "panic in handler",
 		slog.Any("panic", v),
 		slog.String("stack", string(debug.Stack())),
-		slog.String("request_id", RequestID(r.Context())),
+		slog.String("request_id", httpx.RequestID(r.Context())),
 	)
-	writeProblem(w, r, http.StatusInternalServerError, "internal server error", nil)
+	httpx.WriteProblem(w, r, http.StatusInternalServerError, "internal server error", nil)
 }
 
 // ---- timeout ----------------------------------------------------------------
@@ -167,4 +128,22 @@ func withTimeout(d time.Duration) middleware {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// ---- cross-origin protection ------------------------------------------------
+
+// rejectCrossOrigin answers a request that http.CrossOriginProtection refused
+// with a 403 problem.
+func rejectCrossOrigin(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteProblem(w, r, http.StatusForbidden, "cross-origin request rejected", nil)
+}
+
+// crossOriginProtection takes no arguments and returns the CSRF middleware. A
+// browser sends our cookie even when another site starts the request; Go 1.25
+// refuses such unsafe requests by looking at Sec-Fetch-Site and Origin.
+// Clients that are not browsers send neither and pass.
+func crossOriginProtection() middleware {
+	cop := http.NewCrossOriginProtection()
+	cop.SetDenyHandler(http.HandlerFunc(rejectCrossOrigin))
+	return cop.Handler
 }

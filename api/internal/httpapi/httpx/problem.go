@@ -1,38 +1,40 @@
-package httpapi
+// Package httpx holds the HTTP helpers that every handler package shares:
+// request IDs, strict body decoding, responses and the error mapping.
+package httpx
 
 import (
 	"encoding/json"
 	"net/http"
 )
 
-// problem is an RFC 9457 "Problem Details" body. Every error response of the
+// Problem is an RFC 9457 "Problem Details" body. Every error response of the
 // API uses this one shape, so Web clients and external AI agents can parse
 // failures the same way everywhere.
 //
 // RFC 9457 allows extension members: "errors" and "request_id" are ours.
-type problem struct {
+type Problem struct {
 	Type      string         `json:"type"` // "about:blank" = "no more specific type than the status"
 	Title     string         `json:"title"`
 	Status    int            `json:"status"`
 	Detail    string         `json:"detail,omitempty"`
-	Errors    []fieldProblem `json:"errors,omitempty"`
+	Errors    []FieldProblem `json:"errors,omitempty"`
 	RequestID string         `json:"request_id,omitempty"`
 }
 
-// fieldProblem is one entry of the "errors" extension: which field is wrong
+// FieldProblem is one entry of the "errors" extension: which field is wrong
 // and why.
-type fieldProblem struct {
+type FieldProblem struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
 }
 
-// writeProblem sends a problem response. detail must be safe to show to
+// WriteProblem sends a problem response. detail must be safe to show to
 // any caller: never put internal error text in it.
 //
 // r supplies the request ID; status is the HTTP status; fields may be nil.
 // It returns nothing: the response is written to w.
-func writeProblem(w http.ResponseWriter, r *http.Request, status int, detail string, fields []fieldProblem) {
-	body, err := json.Marshal(problem{
+func WriteProblem(w http.ResponseWriter, r *http.Request, status int, detail string, fields []FieldProblem) {
+	body, err := json.Marshal(Problem{
 		Type:      "about:blank",
 		Title:     http.StatusText(status),
 		Status:    status,

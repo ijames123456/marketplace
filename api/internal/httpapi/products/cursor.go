@@ -1,4 +1,4 @@
-package httpapi
+package products
 
 import (
 	"encoding/base64"
