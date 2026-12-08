@@ -61,7 +61,7 @@ function ProductArticle({ product: p }: { product: Product }) {
     <article className={`${surface} flex flex-col items-start gap-3 p-6`}>
       {/* A size utility also sets a tight line height; "/relaxed" keeps room for Thai marks. */}
       <h2 className="text-2xl/relaxed font-bold">{p.name}</h2>
-      <p className="text-3xl/relaxed font-boldtext-indigo-600 tabular-nums">{formatSatang(p.price_satang)}</p>
+      <p className="text-3xl/relaxed font-bold text-indigo-600 tabular-nums">{formatSatang(p.price_satang)}</p>
       <StockBadge product={p} />
       <p className="whitespace-pre-line text-stone-600">{p.description}</p>
     </article>

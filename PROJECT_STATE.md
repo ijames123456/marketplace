@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 11 Login ด้วย Session Cookie
+> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 12 หน้า Login ใน React
 
 ## Current
 - Week: 3
-- Phase: Backend (Auth)
+- Phase: Frontend (Auth)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -29,6 +29,8 @@
 | 2026-12-08 | token สุ่ม 32 ไบต์ เก็บเฉพาะ SHA-256; cookie `__Host-session` HttpOnly/Secure/SameSite=Lax; อายุ 7 วันไม่ต่ออายุ | ฐานข้อมูลหลุดก็ใช้ login ไม่ได้ | รออนุมัติ |
 | 2026-12-08 | กัน CSRF ด้วย `http.CrossOriginProtection` ตอบ 403 Problem; สมัครแล้วไม่ login อัตโนมัติ | ไม่ต้องมี CSRF token | รออนุมัติ |
 | 2026-12-08 | ปัก golang.org/x/crypto v0.55.0 | บทนี้ไม่เปลี่ยน go directive (ใหม่กว่านี้ต้อง 1.26); GO-2026-6354/6355 อยู่ใน x/crypto/ssh ซึ่งไม่ได้ใช้ | ทำแล้ว |
+| 2026-12-08 | เว็บเก็บสถานะ login ใน React Context จาก GET /me; ไม่เขียน Web Storage; หลัง login เรียก /me ยืนยันว่า cookie ถูกเก็บ | token อยู่ใน cookie HttpOnly ที่เดียว | รออนุมัติ |
+| 2026-12-08 | Vite proxy ไม่ตั้ง `changeOrigin` | ให้ `Host` ตรงกับ `Origin` สำหรับเบราว์เซอร์ที่ไม่ส่ง `Sec-Fetch-Site` | ทำแล้ว |
 | 2026-12-01 | Payment = Sandbox ของ Provider จริง | ห้ามเงินจริง | อนุมัติ (v2 prompts) |
 | 2026-12-01 | Vue ใช้เปรียบเทียบเท่านั้น | ผู้เรียนรู้ Vue แล้ว | รออนุมัติ |
 | — | LLM Provider | — | **ต้องเลือก** |
@@ -85,10 +87,13 @@
 - [x] Refactor ตามกฎใหม่ใน CLAUDE.md (doc comment ทุกฟังก์ชัน + ห้าม nesting) ทั้ง api/ และ web/src (เพิ่ม web/src/abortable.ts) — ไม่เปลี่ยนพฤติกรรม: gofmt, vet, test, integration (DB_PORT 5433, `-count=10`), `-race -count=3` (docker + ฐานข้อมูล), npm test 9 กรณีและ build ผ่าน; ชื่อ test/subtest ตรงกับก่อน refactor ครบ 158 (+58 integration); โค้ดที่ยกมาในบทที่ 1, 2, 3, 5, 8, 9, 10 ยังเป็นแบบเก่า
 - [x] ปรับดีไซน์ web/ ด้วย Tailwind CSS 4.3.5 + ฟอนต์ Noto Sans Thai (self-host) ตาม DESIGN.md — npm test 13 กรณีและ build ผ่าน; ถ่ายหน้าจอ headless ที่ 375/1280 px แล้ว; **ยังไม่ได้ตรวจ screen reader, Safari และการใช้คีย์บอร์ดอย่างเป็นระบบ**
 - [x] scripts/dev.sh รัน database, API, web ด้วยคำสั่งเดียว — ทดสอบรุ่นปัจจุบันบน Windows (Git Bash) โดย stub docker; ยังไม่ได้ทดสอบกับ docker compose จริง, Ctrl+C จริง และ Linux
-- [x] บทที่ 11 Login (lessons/w3-11-session-login.md): internal/auth + authtest, migration 0002, POST /users, POST /sessions, DELETE /sessions/current, GET /me, CSRF — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; curl กับ memory store ผ่าน; ยังไม่ได้ลองจากเบราว์เซอร์
+- [x] บทที่ 11 Login (lessons/w3-11-session-login.md): internal/auth + authtest, migration 0002, POST /users, POST /sessions, DELETE /sessions/current, GET /me, CSRF — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; curl กับ memory store ผ่าน; ลองจากเบราว์เซอร์แล้วในบทที่ 12
+- [x] บทที่ 12 หน้า Login ใน React (lessons/w3-12-react-login.md): /register, /login, logout, ผู้ใช้จาก GET /me — npm lint, test 42 กรณี, build ผ่าน; curl ผ่าน Vite proxy และ Chrome 158 + Edge 158 (headless, Playwright, memory store) ผ่าน; ไม่ได้แก้ api/ จึงไม่ได้รันชุดตรวจ Go; ยังไม่ได้ตรวจ Firefox, Safari, PostgreSQL store จากเบราว์เซอร์, screen reader
+- [x] แก้ class ที่ติดกันใน ProductDetail.tsx (ราคาไม่หนาและไม่เป็นสี indigo)
 
 ## In Progress
 - [x] Swagger UI ที่ `/docs` (flag `-docs`, checkpoint W2) — gofmt, vet, lint, test ผ่าน; Edge headless: CSS โหลดผ่าน SRI, endpoint ครบ, Try it out ของ GET /healthz ได้ 200 (login ผ่าน UI ยังไม่ได้ลอง); `-race` และ integration test ไม่ได้รัน
+- [x] Exercise บทที่ 12 (กลับไปหน้าเดิมหลัง login) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm lint, test 61 กรณีและ build ผ่าน; Chrome และ Edge กลับหน้าเดิมได้; ไปทางหน้าสมัครแล้วไม่จำหน้าเดิม
 - [x] Exercise บทที่ 11 (POST /products ต้อง login) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) และ curl กับ memory store ผ่าน
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
@@ -119,7 +124,9 @@
 - POST /users ตอบ 409 จึงเปิดเผยว่าอีเมลไหนสมัครแล้ว; ไม่มียืนยันอีเมล, ตรวจรหัสที่เคยรั่ว, เปลี่ยนรหัส, ออกจากทุกอุปกรณ์
 - session หมดอายุไม่ถูกลบ; login ใหม่ไม่ยกเลิก session เก่า
 - 401 ไม่มี header WWW-Authenticate
-- cookie `Secure` บน `http://localhost` ทดสอบด้วย curl เท่านั้น (Safari อาจไม่ยอมรับ) — ลองใน Chrome, Firefox, Safari ตอนทำหน้า login
+- cookie `Secure` บน `http://localhost` ใช้ได้ใน Chrome 158 และ Edge 158; **ยังไม่ได้ตรวจ Firefox และ Safari**
+- เว็บไม่รู้ว่า logout หรือ session หมดอายุจากแท็บอื่นจนกว่าจะ reload
+- `scripts/dev.sh` มี comment เก่าว่า API ยังไม่มี auth
 - CLAUDE.md ยังบอกว่าทุก Repository ต้องผ่าน `catalog/repotest` (auth ใช้ `auth/authtest`) และยังไม่มีกฎ "ห้าม log อีเมล/รหัสผ่าน/token" — รอผู้เรียนอนุมัติก่อนแก้
 - auth.ValidationError ซ้ำกับของ catalog (แยกออกเมื่อมี domain ที่สาม)
 - ลำดับการเรียง id ใน Postgres ขึ้นกับ collation ของ DB ต่างจากการเทียบไบต์ของ Go ได้
@@ -147,7 +154,7 @@
 | lessons/w1-05-pagination.md | บทที่ 5 |
 | lessons/w1-06-week1-wrapup.md | บทที่ 6 |
 | api/scripts/verify.sh | ตรวจรวม: gofmt, vet, test -race, (+ฐานข้อมูล) แยก PASS/FAIL/SKIP |
-| web/ | React + TypeScript (Vite) หน้ารายการสินค้า |
+| web/ | React + TypeScript (Vite): รายการและรายละเอียดสินค้า, สมัคร, login |
 | DESIGN.md | กติกาดีไซน์ของ web/ (สี ฟอนต์ layout accessibility) |
 | lessons/w2-07-react-product-list.md | บทที่ 7 |
 | lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
@@ -156,6 +163,8 @@
 | .github/workflows/security.yml | ตรวจช่องโหว่ dependency/stdlib และ secret ที่หลุดใน git |
 | lessons/w3-10-atomic-stock.md | บทที่ 10 |
 | lessons/w3-11-session-login.md | บทที่ 11 |
+| lessons/w3-12-react-login.md | บทที่ 12 |
+| web/src/auth.tsx, AuthPages.tsx, UserMenu.tsx, authErrors.ts | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |
 | api/internal/auth/ | user, รหัสผ่าน, session; authtest = contract suite |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |

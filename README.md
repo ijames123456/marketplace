@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a product list page (React) work, and the API has login with a session cookie. Cart, MCP, agent and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out) work. Login uses a session cookie. Cart, MCP, agent and payment are not built yet.
 
 > ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -77,6 +77,8 @@ npm run build
 ```
 
 The dev server forwards `/api` to `http://localhost:8080`; set `API_URL` to use another address.
+
+`/register` creates an account and `/login` logs in. The session token lives only in the `HttpOnly` cookie; the page never stores it. The `Secure` cookie on `http://localhost` was checked in Chrome 158 and Edge 158, not in Firefox or Safari. Do not set `changeOrigin` on the Vite proxy: the API's CSRF check can then reject requests from browsers that send no `Sec-Fetch-Site` header.
 
 ## API
 

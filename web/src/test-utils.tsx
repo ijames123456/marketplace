@@ -1,0 +1,71 @@
+// Helpers shared by the test files.
+import { render } from "@testing-library/react";
+import { StrictMode } from "react";
+import { MemoryRouter } from "react-router";
+import { vi } from "vitest";
+import { App } from "./App";
+
+/**
+ * Builds an API product for a test reply.
+ * @param id - the product ID
+ * @param name - the product name
+ * @returns a product in stock with a fixed price
+ */
+export const product = (id: string, name: string) => ({
+  id, name, description: "", price_satang: 189000, stock: 1, in_stock: true,
+});
+
+/**
+ * Builds a fake fetch response.
+ * @param body - the value sent as the JSON body
+ * @param status - the HTTP status; 200 by default
+ * @returns a Response
+ */
+export const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+/**
+ * Builds a 204 response, which is not allowed to have a body.
+ * @returns a Response
+ */
+export const noContent = () => new Response(null, { status: 204 });
+
+/**
+ * The default answer of GET /me.
+ * @returns a 401 Problem: nobody is logged in
+ */
+const nobody = () => reply({ detail: "log in first" }, 401);
+
+/** Builds the response to one request other than GET /me. */
+type Handler = (params: URLSearchParams, path: string, init?: RequestInit) => Response | Promise<Response>;
+
+/**
+ * Replaces the global fetch with a mock for the current test.
+ * GET /me is answered separately and is not recorded in the mock: every page
+ * sends it, and it would get in the way of "the last request" assertions.
+ * @param handler - builds the response from the query, path and request options
+ * @param me - answers GET /me; called on each request, so a test can change it
+ * @returns the mock, so a test can inspect the requests
+ */
+export function stubFetch(handler: Handler, me: () => Response = nobody) {
+  const mock = vi.fn(async (url: string, init?: RequestInit) => {
+    const { searchParams, pathname } = new URL(url, "http://x");
+    return handler(searchParams, pathname, init);
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === "/api/me" ? me() : mock(url, init)));
+  return mock;
+}
+
+/**
+ * Renders App inside StrictMode and a MemoryRouter.
+ * MemoryRouter keeps the URL in memory, so each test picks its own start page.
+ * @param path - the URL to start at; "/" by default
+ * @returns the render result of Testing Library
+ */
+export const renderApp = (path = "/") =>
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </StrictMode>,
+  );
