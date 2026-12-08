@@ -76,7 +76,11 @@ function CartView() {
         </Notice>
       ) : (
         <div className={`${surface} p-4`}>
-          <ul role="list" className="divide-y divide-stone-200 dark:divide-stone-700">
+          {/* role="list": Safari drops list semantics when the markers are styled away. */}
+          <ul /* NOSONAR S6822: redundant role */
+            role="list"
+            className="divide-y divide-stone-200 dark:divide-stone-700"
+          >
             {items.map((line) => (
               <CartRow
                 key={line.product.id}
@@ -109,7 +113,7 @@ interface RowProps {
  * @param props - the line, whether controls are disabled, and the two callbacks
  * @returns the list item
  */
-function CartRow({ line, disabled, onQuantity, onRemove }: RowProps) {
+function CartRow({ line, disabled, onQuantity, onRemove }: Readonly<RowProps>) {
   const t = useMessages();
   const { product: p, quantity } = line;
   const limit = Math.min(p.stock, maxQuantity);

@@ -6,7 +6,7 @@ import { useMessages } from "../shared/preferences";
  * @param props.product - the product
  * @returns a badge with the units left, or "out of stock"
  */
-export function StockBadge({ product }: { product: Product }) {
+export function StockBadge({ product }: Readonly<{ product: Product }>) {
   const t = useMessages();
   const color = product.in_stock
     ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"

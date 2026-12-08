@@ -14,7 +14,7 @@ import { useProducts } from "./useProducts";
  * @param props.inStock - whether only products in stock are listed
  * @returns the results section
  */
-export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) {
+export function ProductResults({ q, inStock }: Readonly<{ q: string; inStock: boolean }>) {
   const t = useMessages();
   const { items, status, error, hasMore, loadMore, retry } = useProducts(q, inStock);
 
@@ -29,7 +29,7 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
       )}
 
       {/* role="list": Safari drops list semantics when the markers are styled away. */}
-      <ul role="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul role="list" /* NOSONAR S6822: redundant role */ className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((p) => (
           // key must identify the item, not its position.
           <ProductCard key={p.id} product={p} search={search} />
@@ -53,7 +53,7 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
  * @param props.search - the list's query string, passed on so the detail page can link back
  * @returns a list item
  */
-function ProductCard({ product: p, search }: { product: Product; search: string }) {
+function ProductCard({ product: p, search }: Readonly<{ product: Product; search: string }>) {
   return (
     <li className={`${surface} relative flex flex-col gap-2 p-4 hover:shadow-md`}>
       <h2 className="font-semibold">

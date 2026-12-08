@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useState, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 import { ProductResults } from "./ProductResults";
 import { useMessages } from "../shared/preferences";
@@ -56,7 +56,7 @@ export function ProductListPage() {
    * Searches right away instead of waiting for the debounce.
    * @param event - the form's submit event; its default page reload is cancelled
    */
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); // Vue: @submit.prevent
     setParam("q", draft.trim());
   }
@@ -83,7 +83,7 @@ export function ProductListPage() {
             checked={inStock}
             onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")}
           />
-          {t.inStockOnly}
+          <span>{t.inStockOnly}</span>
         </label>
       </form>
       {/* A new key throws the old component away, so items and cursor reset. */}

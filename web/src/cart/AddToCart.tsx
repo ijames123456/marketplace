@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { maxQuantity, setCartQuantity } from "../api/cart";
 import type { Product } from "../api/products";
@@ -13,7 +13,7 @@ import { cartMessage } from "./cartMessage";
  * @param props.product - the product shown
  * @returns nothing when sold out or while auth is unknown, a login link, or the form
  */
-export function AddToCart({ product }: { product: Product }) {
+export function AddToCart({ product }: Readonly<{ product: Product }>) {
   const t = useMessages();
   const { state } = useAuth();
   const { pathname } = useLocation();
@@ -38,7 +38,7 @@ type Result = { ok: true; quantity: number } | { ok: false; error: unknown } | n
  * @param props.product - an in-stock product
  * @returns the quantity select, the button and the outcome of the last send
  */
-function QuantityForm({ product }: { product: Product }) {
+function QuantityForm({ product }: Readonly<{ product: Product }>) {
   const t = useMessages();
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);
@@ -51,7 +51,7 @@ function QuantityForm({ product }: { product: Product }) {
    * @param event - the form submit, whose page reload is prevented
    * @returns resolves when the attempt is over; it never rejects
    */
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
     busy.current = true;
@@ -86,15 +86,12 @@ function QuantityForm({ product }: { product: Product }) {
         {pending ? t.saving : t.setQuantity}
       </button>
       {result?.ok && (
-        <p
-          role="status"
-          className="rounded-lg bg-emerald-50 dark:bg-emerald-950 px-3 text-emerald-700 dark:text-emerald-300"
-        >
+        <output className="block rounded-lg bg-emerald-50 dark:bg-emerald-950 px-3 text-emerald-700 dark:text-emerald-300">
           {t.inCart(result.quantity)}{" "}
           <Link to="/cart" className={link}>
             {t.viewCart}
           </Link>
-        </p>
+        </output>
       )}
       {result?.ok === false && (
         <p role="alert" className="text-red-700 dark:text-red-300">

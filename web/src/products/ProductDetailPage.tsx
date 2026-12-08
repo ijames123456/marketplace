@@ -40,7 +40,7 @@ export function ProductDetailPage() {
  * @param props.id - the product ID (fixed for this component's life)
  * @returns a loading, not-found, error or product view
  */
-function ProductDetail({ id }: { id: string }) {
+function ProductDetail({ id }: Readonly<{ id: string }>) {
   const t = useMessages();
   const { state, retry } = useProduct(id);
 
@@ -65,7 +65,7 @@ function ProductDetail({ id }: { id: string }) {
  * @param props.product - the product to show
  * @returns an article with name, price, stock and description
  */
-function ProductArticle({ product: p }: { product: Product }) {
+function ProductArticle({ product: p }: Readonly<{ product: Product }>) {
   return (
     <article className={`${surface} flex flex-col items-start gap-3 p-6`}>
       {/* A size utility also sets a tight line height; "/relaxed" keeps room for Thai marks. */}
