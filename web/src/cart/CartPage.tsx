@@ -1,13 +1,10 @@
 import { Link } from "react-router";
-import type { CartLine } from "../api/cart";
+import { maxQuantity, type CartLine } from "../api/cart";
 import { useAuth } from "../auth/AuthProvider";
 import { formatSatang } from "../shared/format";
 import type { LoginState } from "../shared/routerState";
 import { alertBox, link, Loading, LoadError, Notice, outlineButton, surface } from "../shared/ui";
 import { useCart } from "./useCart";
-
-/** The most units one line may hold; the server enforces it. */
-export const maxQuantity = 99;
 
 /**
  * The /cart page. What it shows depends on who is logged in.

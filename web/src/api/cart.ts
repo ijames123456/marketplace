@@ -13,6 +13,12 @@ export interface CartLine {
   subtotal_satang: number;
 }
 
+/** The most units one line may hold; the server enforces it. */
+export const maxQuantity = 99;
+
+/** The most different products one cart may hold; the server enforces it. */
+export const maxLines = 20;
+
 /** The whole cart. Every cart request answers with it. */
 export interface Cart {
   items: CartLine[];

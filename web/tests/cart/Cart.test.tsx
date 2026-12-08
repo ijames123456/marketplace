@@ -101,6 +101,22 @@ test("a full cart is explained", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("ตะกร้าเต็มแล้ว (สูงสุด 20 รายการ)");
 });
 
+test("after a 409 the cart is loaded again", async () => {
+  let stock = 5;
+  stubFetch((_, __, init) => {
+    if (init?.method !== "PUT")
+      return reply({ items: [{ product: { ...item, stock }, quantity: 2, subtotal_satang: 2 }], total_satang: 2 });
+    stock = 2;
+    return reply({ detail: "not enough stock" }, 409);
+  }, alice);
+  renderApp("/cart");
+  await screen.findByText(/รวม/);
+
+  fireEvent.click(buttonNamed("เพิ่มจำนวน Phones"));
+  await screen.findByRole("alert");
+  await vi.waitFor(() => expect(buttonNamed("เพิ่มจำนวน Phones").disabled).toBe(true));
+});
+
 test("remove sends DELETE and shows the empty cart", async () => {
   const mock = stubFetch((_, __, init) => cartOf(init?.method === "DELETE" ? 0 : 1), alice);
   renderApp("/cart");

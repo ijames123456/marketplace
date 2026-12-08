@@ -1,11 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router";
-import { setCartQuantity } from "../api/cart";
+import { maxQuantity, setCartQuantity } from "../api/cart";
 import type { Product } from "../api/products";
 import { useAuth } from "../auth/AuthProvider";
 import type { LoginState } from "../shared/routerState";
 import { button, input, link } from "../shared/ui";
-import { maxQuantity } from "./CartPage";
 import { cartMessage } from "./cartMessage";
 
 /**

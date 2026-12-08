@@ -1,4 +1,5 @@
 // Turns whatever a cart call threw into Thai text.
+import { maxLines } from "../api/cart";
 import { ApiError } from "../api/client";
 import { errorMessage } from "../shared/errorMessage";
 
@@ -12,7 +13,7 @@ export function cartMessage(err: unknown): string {
   if (!(err instanceof ApiError)) return errorMessage(err);
   // Match the detail, not only 409: a conflict can have more than one cause.
   if (err.status === 409 && err.message === "not enough stock") return "สินค้าเหลือไม่พอ";
-  if (err.status === 409 && err.message === "cart is full") return "ตะกร้าเต็มแล้ว (สูงสุด 20 รายการ)";
+  if (err.status === 409 && err.message === "cart is full") return `ตะกร้าเต็มแล้ว (สูงสุด ${maxLines} รายการ)`;
   if (err.status === 401) return "เซสชันหมดอายุ โหลดหน้าใหม่แล้วเข้าสู่ระบบอีกครั้ง";
   if (err.status === 403) return "คำขอถูกปฏิเสธเพราะไม่ได้มาจากหน้าเว็บนี้ ลองโหลดหน้าใหม่";
   if (err.status === 404) return "ไม่พบสินค้านี้";

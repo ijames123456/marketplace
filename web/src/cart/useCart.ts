@@ -1,6 +1,7 @@
 // The cart of the logged-in user. Vue: a composable with ref() values.
 import { useEffect, useRef, useState } from "react";
 import { fetchCart, removeCartItem, setCartQuantity, type Cart } from "../api/cart";
+import { ApiError } from "../api/client";
 import { unlessAborted } from "../shared/abortable";
 import { cartMessage } from "./cartMessage";
 
@@ -38,6 +39,19 @@ export function useCart() {
   }
 
   /**
+   * Fetches the cart again without going back to loading. A failure is ignored:
+   * the old cart stays and the change error is already on the screen.
+   * @returns resolves when it is over; it never rejects
+   */
+  async function refresh() {
+    try {
+      setState({ status: "ready", cart: await fetchCart(new AbortController().signal) });
+    } catch {
+      // Keep what is shown.
+    }
+  }
+
+  /**
    * Runs one change and shows its answer. Not aborted on unmount: aborting
    * cannot undo a request the server may already have done.
    * @param request - sends the change
@@ -52,6 +66,9 @@ export function useCart() {
       setState({ status: "ready", cart: await request() });
     } catch (err) {
       setChangeError(cartMessage(err));
+      // 409 means the stock or cart shown here is out of date. Awaited while
+      // still busy, so this answer cannot overwrite a later change.
+      if (err instanceof ApiError && err.status === 409) await refresh();
     } finally {
       busy.current = false;
       setPending(false);
