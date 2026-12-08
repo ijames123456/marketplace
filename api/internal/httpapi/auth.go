@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -54,24 +53,11 @@ type userDTO struct {
 // toUserDTO returns the public form of u.
 func toUserDTO(u auth.User) userDTO { return userDTO{ID: u.ID, Email: u.Email} }
 
-// readCredentials decodes the body of r. It returns the credentials and true,
-// or writes the problem to w and returns false.
-func readCredentials(w http.ResponseWriter, r *http.Request) (credentialsRequest, bool) {
-	var req credentialsRequest
-	err := decodeJSON(w, r, &req)
-	var be *bodyError
-	if errors.As(err, &be) {
-		writeProblem(w, r, be.status, be.msg, nil)
-		return req, false
-	}
-	return req, true
-}
-
 // register answers POST /users: 201 with the new user, or a problem. It does
 // not log the user in.
 func (h *handler) register(w http.ResponseWriter, r *http.Request) {
-	req, ok := readCredentials(w, r)
-	if !ok {
+	var req credentialsRequest
+	if !h.readBody(w, r, &req) {
 		return
 	}
 	u, err := h.auth.Register(r.Context(), req.Email, req.Password)
@@ -86,8 +72,8 @@ func (h *handler) register(w http.ResponseWriter, r *http.Request) {
 // a problem.
 func (h *handler) login(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store") // never keep a login in a cache
-	req, ok := readCredentials(w, r)
-	if !ok {
+	var req credentialsRequest
+	if !h.readBody(w, r, &req) {
 		return
 	}
 	u, token, err := h.auth.Login(r.Context(), req.Email, req.Password)

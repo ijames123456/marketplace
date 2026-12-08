@@ -26,6 +26,24 @@ type bodyError struct {
 // and returns the caller-safe message.
 func (e *bodyError) Error() string { return e.msg }
 
+// readBody decodes the body of r into dst, a pointer, with the rules of
+// decodeJSON. It returns true on success. Otherwise it writes the problem to w
+// (500 for an error that is not a *bodyError) and returns false; the caller
+// must then stop.
+func (h *handler) readBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	err := decodeJSON(w, r, dst)
+	if err == nil {
+		return true
+	}
+	var be *bodyError
+	if !errors.As(err, &be) {
+		h.writeError(w, r, err) // unknown failure: never carry on with a half-read body
+		return false
+	}
+	writeProblem(w, r, be.status, be.msg, nil)
+	return false
+}
+
 // decodeJSON reads the request body into dst as strictly as it can:
 //
 //   - Content-Type must be application/json            (else 415)

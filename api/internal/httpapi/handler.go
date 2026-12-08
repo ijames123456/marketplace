@@ -204,10 +204,7 @@ type createProductRequest struct {
 // Location header, or a problem response. It writes to w and returns nothing.
 func (h *handler) createProduct(w http.ResponseWriter, r *http.Request) {
 	var req createProductRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		var be *bodyError
-		errors.As(err, &be)
-		writeProblem(w, r, be.status, be.msg, nil)
+	if !h.readBody(w, r, &req) {
 		return
 	}
 
