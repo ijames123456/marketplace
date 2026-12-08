@@ -67,6 +67,16 @@ function ProductListPage() {
   // The draft stays local: half-typed text is not a search yet.
   const [draft, setDraft] = useState(q);
 
+  // The URL can change without remounting this page (the header link), so the box
+  // must follow it. Setting state during render is React's alternative to Vue's
+  // watch(q): no frame ever shows the stale text.
+  const [seenQ, setSeenQ] = useState(q);
+  if (q !== seenQ) {
+    setSeenQ(q);
+    // Our own search lands here too: keep the draft, with the spaces being typed.
+    setDraft((old) => (old.trim() === q ? old : q));
+  }
+
   /**
    * Sets or removes one search parameter in the URL.
    * @param name - the parameter name
@@ -105,7 +115,7 @@ function ProductListPage() {
       <form onSubmit={submit} className={`${surface} mb-6 flex flex-wrap items-center gap-3 p-4`}>
         {/* A controlled input is v-model written out by hand. */}
         <input
-          className={`min-h-10 w-full rounded-lg border border-stone-300 px-3 sm:w-auto sm:flex-1 ${focusRing}`}
+          className={`min-h-10 w-full rounded-lg border border-stone-500 px-3 placeholder:text-stone-500 sm:w-auto sm:flex-1 ${focusRing}`}
           aria-label="ค้นหาสินค้า"
           placeholder="ค้นหาสินค้า"
           maxLength={100}

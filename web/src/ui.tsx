@@ -3,11 +3,17 @@
 import type { ReactNode } from "react";
 import type { Product } from "./api";
 
+/** The keyboard focus outline, shared by everything clickable. */
 export const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
+/** The centered page width, shared by the header and the content. */
 export const container = "mx-auto max-w-5xl px-4";
+/** The white bordered box behind the search form and products. */
 export const surface = "rounded-xl border border-stone-200 bg-white";
+/** A text link. A string, not a component, so <Link> keeps all its own props. */
 export const link = `inline-block py-2 font-medium text-indigo-600 hover:text-indigo-700 ${focusRing}`;
+/** The primary (filled) button. */
 export const button = `min-h-10 rounded-lg bg-indigo-600 px-4 font-medium text-white hover:bg-indigo-700 ${focusRing}`;
+/** The secondary (outlined) button. */
 export const outlineButton = `min-h-10 rounded-lg border border-indigo-600 bg-white px-4 font-medium text-indigo-600 hover:bg-indigo-50 ${focusRing}`;
 
 /**

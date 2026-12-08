@@ -2,7 +2,7 @@
 
 Visual rules for `web/`. Domain words come from [CONTEXT.md](CONTEXT.md).
 
-**Status: implemented in `web/`.** `npm test` and `npm run build` pass; the pages have not been checked visually yet.
+**Status: implemented in `web/`.** `npm test` and `npm run build` pass. List, detail and not-found pages were screenshotted in headless Chromium at 375px and 1280px. Not checked: screen reader, Safari, forced colors, a full keyboard pass.
 
 ## Stack
 - Tailwind CSS v4 through `@tailwindcss/vite`; no `tailwind.config.js`, no PostCSS config.
@@ -20,12 +20,14 @@ Visual rules for `web/`. Domain words come from [CONTEXT.md](CONTEXT.md).
 | In stock badge | `emerald-700` on `emerald-50` |
 | Out of stock badge | `stone-600` on `stone-100` |
 | Error | `red-700` on `red-50`, border `red-200` |
+| Input | `stone-500` border and placeholder |
 
-Use one accent color. Every text pair must meet WCAG AA contrast. Light theme only.
+Use one accent color. Every text pair must meet WCAG AA contrast, and input borders 3:1. Light theme only.
 
 ## Typography
 - Font: Noto Sans Thai Variable, self-hosted via `@fontsource-variable/noto-sans-thai`; fallback `system-ui, sans-serif`.
 - Body uses `leading-relaxed`. Do not use `leading-tight`: Thai vowels and tone marks stack above and below the line.
+- A large size sets its own tight line height; write `text-2xl/relaxed` where Thai text can appear.
 - Prices use `tabular-nums`.
 
 ## Layout
@@ -49,6 +51,8 @@ Use one accent color. Every text pair must meet WCAG AA contrast. Light theme on
 - `StockBadge`: stock state, always with text.
 - `LoadError`: error message and retry button.
 - `Notice`: empty and not-found box.
+- `Loading`: status text with spinner.
+- Class strings: `focusRing`, `container`, `surface`, `link`, `button`, `outlineButton`.
 
 ## Accessibility
 - Buttons and links show a `focus-visible` outline in the accent color.
