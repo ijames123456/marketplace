@@ -52,11 +52,12 @@ Use one accent color. Every text pair must meet WCAG AA contrast, and input bord
 | User menu | Links when logged out; email and outlined log-out button when logged in |
 
 ## Shared components (`web/src/ui.tsx`)
-- `StockBadge`: stock state, always with text.
 - `LoadError`: error message and retry button.
 - `Notice`: empty and not-found box.
 - `Loading`: status text with spinner.
 - Class strings: `focusRing`, `container`, `surface`, `link`, `button`, `outlineButton`, `input`, `alertBox`.
+
+`StockBadge` (`web/src/StockBadge.tsx`): stock state, always with text.
 
 ## Accessibility
 - Buttons and links show a `focus-visible` outline in the accent color.

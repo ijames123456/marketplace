@@ -73,7 +73,7 @@ setItems((old) => [...old, ...page.items]);  // ✅
 | `api.ts` | type และ `fetch` | สัญญาเดียวกับ `openapi.yaml` |
 | `useProducts.ts` | state ของการแบ่งหน้า | |
 | `ProductResults.tsx` | แสดงผลและสถานะ | |
-| `App.tsx` | ฟอร์มค้นหา | |
+| `ProductListPage.tsx` | ฟอร์มค้นหา | |
 | `App.test.tsx` | test จากมุมผู้ใช้ | |
 
 อ่านตามลำดับนี้
@@ -122,7 +122,7 @@ useEffect(() => {
 **โจทย์:** ค้นหาเองเมื่อหยุดพิมพ์ 300 ms โดยพิมพ์ `usb` ต้องไม่ยิง request ของ `u` และ `us` ปุ่มค้นหายังใช้ได้
 
 1. เขียน test ใน `App.test.tsx` ก่อน แล้วรันให้เห็นว่าล้ม
-2. แก้ `App.tsx`
+2. แก้ `ProductListPage.tsx`
 
 **คำใบ้:** effect + `setTimeout` + cleanup
 

@@ -1,7 +1,9 @@
 import { Link, useLocation, useParams } from "react-router";
 import type { Product } from "./api";
 import { formatSatang } from "./format";
-import { link, Loading, LoadError, Notice, StockBadge, surface } from "./ui";
+import type { ProductState } from "./routerState";
+import { StockBadge } from "./StockBadge";
+import { link, Loading, LoadError, Notice, surface } from "./ui";
 import { useProduct } from "./useProduct";
 
 /**
@@ -12,7 +14,8 @@ export function ProductDetailPage() {
   const { id = "" } = useParams(); // Vue: useRoute().params.id
   // The list puts its query string in the history state. Opening this URL directly
   // gives no state, so the link then goes to the unfiltered list.
-  const search: string = useLocation().state?.search ?? "";
+  const passed: ProductState = useLocation().state ?? {};
+  const search = passed.search ?? "";
   // React Router reuses the component when only :id changes, as Vue Router does.
   // The key forces a fresh one, so the previous product never flashes.
   return (

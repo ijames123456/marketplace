@@ -46,7 +46,7 @@ cd web && npm ci && npm run dev     # อีก terminal หนึ่ง
 
 | Vue | React (บทนี้) | ไฟล์ |
 |---|---|---|
-| `provide`/`inject` หรือ Pinia | `createContext` / `useContext` | `auth.tsx` |
+| `provide`/`inject` หรือ Pinia | `createContext` / `useContext` | `AuthProvider.tsx` |
 | `v-model` | controlled input: `value` + `onChange` | `AuthPages.tsx` |
 | `@submit.prevent` | `onSubmit` + `event.preventDefault()` | `AuthPages.tsx` |
 | `router.push` | `useNavigate()` | `RegisterPage` |

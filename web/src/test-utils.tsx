@@ -12,7 +12,12 @@ import { App } from "./App";
  * @returns a product in stock with a fixed price
  */
 export const product = (id: string, name: string) => ({
-  id, name, description: "", price_satang: 189000, stock: 1, in_stock: true,
+  id,
+  name,
+  description: "",
+  price_satang: 189000,
+  stock: 1,
+  in_stock: true,
 });
 
 /**

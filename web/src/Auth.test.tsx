@@ -60,8 +60,7 @@ async function submitForm(button: string, password = "a long enough password ") 
  * @param path - the request path
  * @returns the recorded requests to that path
  */
-const callsTo = (mock: ReturnType<typeof stubFetch>, path: string) =>
-  mock.mock.calls.filter(([url]) => url === path);
+const callsTo = (mock: ReturnType<typeof stubFetch>, path: string) => mock.mock.calls.filter(([url]) => url === path);
 
 test("a visitor sees the login and register links", async () => {
   fakeApi();
@@ -165,7 +164,10 @@ test("a waiting login disables the button", async () => {
 });
 
 test("register shows each 422 message next to its field", async () => {
-  const errors = [{ field: "email", message: "bad" }, { field: "password", message: "short" }];
+  const errors = [
+    { field: "email", message: "bad" },
+    { field: "password", message: "short" },
+  ];
   fakeApi((path) => (path === "/api/users" ? reply({ detail: "invalid", errors }, 422) : null));
   renderApp("/register");
   await submitForm("สมัครสมาชิก", "short");

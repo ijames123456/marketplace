@@ -2,8 +2,9 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { registerUser, type Credentials } from "./api";
-import { useAuth } from "./auth";
+import { useAuth } from "./AuthProvider";
 import { loginProblem, registerProblem, type FormProblem } from "./authErrors";
+import type { LoginState } from "./routerState";
 import { safeFrom } from "./safeFrom";
 import { alertBox, button, input, link, Loading, surface } from "./ui";
 
@@ -15,7 +16,7 @@ import { alertBox, button, input, link, Loading, surface } from "./ui";
 export function LoginPage() {
   const { state, logIn } = useAuth();
   // RegisterPage and the header link pass these in the history state.
-  const passed: { email?: string; registered?: boolean; from?: unknown } = useLocation().state ?? {};
+  const passed: LoginState = useLocation().state ?? {};
 
   if (state.status === "loading") return <Loading />;
   // Convenience only, like a Vue navigation guard. The API does the real check.
@@ -35,7 +36,11 @@ export function LoginPage() {
       notice={loginNotice(unconfirmed, passed.registered)}
       onSubmit={logIn}
       toProblem={loginProblem}
-      footer={<Link to="/register" className={link}>สมัครบัญชีใหม่</Link>}
+      footer={
+        <Link to="/register" className={link}>
+          สมัครบัญชีใหม่
+        </Link>
+      }
     />
   );
 }
@@ -55,7 +60,11 @@ function loginNotice(unconfirmed: boolean, registered?: boolean): ReactNode {
     );
   }
   if (!registered) return null;
-  return <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-700">สมัครสำเร็จ เข้าสู่ระบบได้เลย</p>;
+  return (
+    <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-700">
+      สมัครสำเร็จ เข้าสู่ระบบได้เลย
+    </p>
+  );
 }
 
 /**
@@ -74,7 +83,7 @@ export function RegisterPage() {
    */
   async function register(credentials: Credentials) {
     const user = await registerUser(credentials);
-    navigate("/login", { state: { email: user.email, registered: true } });
+    navigate("/login", { state: { email: user.email, registered: true } satisfies LoginState });
   }
 
   if (state.status === "loading") return <Loading />;
@@ -88,7 +97,11 @@ export function RegisterPage() {
       passwordHint="อย่างน้อย 15 ตัวอักษร"
       onSubmit={register}
       toProblem={registerProblem}
-      footer={<Link to="/login" className={link}>มีบัญชีแล้ว ไปหน้าเข้าสู่ระบบ</Link>}
+      footer={
+        <Link to="/login" className={link}>
+          มีบัญชีแล้ว ไปหน้าเข้าสู่ระบบ
+        </Link>
+      }
     />
   );
 }
@@ -144,9 +157,28 @@ function CredentialsForm(props: CredentialsFormProps) {
     <form noValidate onSubmit={handleSubmit} className={`${surface} mx-auto flex max-w-md flex-col gap-4 p-6`}>
       <h2 className="text-2xl/relaxed font-bold">{props.title}</h2>
       {!problem && props.notice}
-      {problem?.message && <p role="alert" className={alertBox}>{problem.message}</p>}
-      <TextField label="อีเมล" type="email" autoComplete="username" value={email} onChange={setEmail} error={problem?.fields.email} />
-      <TextField label="รหัสผ่าน" type="password" autoComplete={props.passwordAutoComplete} value={password} onChange={setPassword} error={problem?.fields.password} hint={props.passwordHint} />
+      {problem?.message && (
+        <p role="alert" className={alertBox}>
+          {problem.message}
+        </p>
+      )}
+      <TextField
+        label="อีเมล"
+        type="email"
+        autoComplete="username"
+        value={email}
+        onChange={setEmail}
+        error={problem?.fields.email}
+      />
+      <TextField
+        label="รหัสผ่าน"
+        type="password"
+        autoComplete={props.passwordAutoComplete}
+        value={password}
+        onChange={setPassword}
+        error={problem?.fields.password}
+        hint={props.passwordHint}
+      />
       <button type="submit" disabled={pending} className={button}>
         {pending ? "กำลังส่ง…" : props.submitLabel}
       </button>
@@ -179,7 +211,9 @@ function TextField({ label, type, autoComplete, value, onChange, error, hint }: 
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">{label}</label>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
       <input
         id={id}
         className={input}
@@ -190,8 +224,16 @@ function TextField({ label, type, autoComplete, value, onChange, error, hint }: 
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
       />
-      {hint && <p id={hintId} className="text-sm text-stone-600">{hint}</p>}
-      {error && <p id={errorId} role="alert" className="text-red-700">{error}</p>}
+      {hint && (
+        <p id={hintId} className="text-sm text-stone-600">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-red-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

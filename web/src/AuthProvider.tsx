@@ -8,10 +8,7 @@ import { CookieNotStoredError } from "./authErrors";
 // Not called "Session": in CONTEXT.md a Session is the server's login record.
 // One union instead of several values: "a user and an error" cannot happen.
 export type AuthState =
-  | { status: "loading" }
-  | { status: "anonymous" }
-  | { status: "user"; user: User }
-  | { status: "error" };
+  { status: "loading" } | { status: "anonymous" } | { status: "user"; user: User } | { status: "error" };
 
 interface Auth {
   state: AuthState;

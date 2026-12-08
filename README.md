@@ -72,6 +72,7 @@ cd web
 npm install
 npm run dev      # open the URL Vite prints
 npm run lint
+npm run format:check   # npm run format rewrites the files
 npm test
 npm run build
 ```

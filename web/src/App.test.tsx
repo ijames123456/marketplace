@@ -40,9 +40,7 @@ test("a new search replaces the results and sends q", async () => {
 
 test("shows the Problem Details message and can retry", async () => {
   let fail = true;
-  stubFetch(() =>
-    fail ? reply({ detail: "try later" }, 503) : reply({ items: [], next_cursor: null }),
-  );
+  stubFetch(() => (fail ? reply({ detail: "try later" }, 503) : reply({ items: [], next_cursor: null })));
   renderApp();
   expect((await screen.findByRole("alert")).textContent).toContain("try later");
 
@@ -52,9 +50,7 @@ test("shows the Problem Details message and can retry", async () => {
 });
 
 test("typing searches without pressing the button, once", async () => {
-  const mock = stubFetch((p) =>
-    reply({ items: [product("p1", p.get("q") ?? "Everything")], next_cursor: null }),
-  );
+  const mock = stubFetch((p) => reply({ items: [product("p1", p.get("q") ?? "Everything")], next_cursor: null }));
   renderApp();
   await screen.findByText("Everything");
 
@@ -62,9 +58,7 @@ test("typing searches without pressing the button, once", async () => {
   for (const value of ["u", "us", "usb"]) fireEvent.change(input, { target: { value } });
   await screen.findByText("usb");
 
-  const sent = mock.mock.calls
-    .map((c) => new URL(c[0], "http://x").searchParams.get("q"))
-    .filter(Boolean);
+  const sent = mock.mock.calls.map((c) => new URL(c[0], "http://x").searchParams.get("q")).filter(Boolean);
   expect(new Set(sent)).toEqual(new Set(["usb"]));
 });
 
@@ -151,9 +145,7 @@ test("the page-not-found message links to the product list", async () => {
 
 test("the link back from a product keeps the search", async () => {
   const item = product("p1", "First");
-  stubFetch((_, path) =>
-    path === "/api/products/p1" ? reply(item) : reply({ items: [item], next_cursor: null }),
-  );
+  stubFetch((_, path) => (path === "/api/products/p1" ? reply(item) : reply({ items: [item], next_cursor: null })));
   renderApp("/?q=usb&in_stock=true");
 
   fireEvent.click(await screen.findByRole("link", { name: "First" }));
