@@ -27,7 +27,7 @@ func newTestCartRepo(t *testing.T) *CartRepository {
 			t.Fatalf("create user: %v", err)
 		}
 	}
-	products := NewRepository(pool)
+	products := NewProductRepository(pool)
 	for _, id := range carttest.ProductIDs() {
 		if err := products.Save(ctx, catalog.Product{ID: id, Name: id, Price: 1, Stock: 99}); err != nil {
 			t.Fatalf("save product: %v", err)

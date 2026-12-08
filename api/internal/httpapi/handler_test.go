@@ -162,7 +162,7 @@ func TestErrorMapping(t *testing.T) {
 	tests := []errorMappingCase{
 		{"unknown product -> 404", "/products/nope", http.StatusNotFound, ""},
 		{"bad boolean -> 400", "/products?in_stock=maybe", http.StatusBadRequest, ""},
-		{"query too long -> 422", "/products?q=" + strings.Repeat("a", 101), http.StatusUnprocessableEntity, "query"},
+		{"query too long -> 422", "/products?q=" + strings.Repeat("a", 101), http.StatusUnprocessableEntity, "q"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) { runErrorMappingCase(t, h, tc) })
@@ -322,7 +322,7 @@ func TestRecoverer(t *testing.T) {
 func TestRequestIDIsUniqueAndInContext(t *testing.T) {
 	var seen []string
 	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen = append(seen, RequestID(r.Context()))
+		seen = append(seen, requestID(r.Context()))
 	})
 	h := withRequestID(probe)
 

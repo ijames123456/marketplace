@@ -219,11 +219,11 @@ if others >= cart.MaxLines {
 การ lock แถวผู้ใช้ทำให้ตะกร้าเดียวกันเข้าคิว ส่วนคนอื่นไม่ถูกบล็อก
 `FOR NO KEY UPDATE` ไม่ขวางแถวใหม่ที่อ้างถึงผู้ใช้ เช่น session
 
-`httpapi/handler.go` ใน `writeError`:
+`httpapi/httpx/errors.go` ใน `Responder.Error`:
 
 ```go
 case errors.Is(err, cart.ErrCartFull):
-	writeProblem(w, r, http.StatusConflict, "cart is full", nil)
+	WriteProblem(w, r, http.StatusConflict, "cart is full", nil)
 ```
 
 `web/src/cart/cartMessage.ts`:

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/ijames123456/marketplace/api/internal/httpapi/httpx"
 )
 
 // withProblemFallback replaces ServeMux's plain-text 404 and 405 with Problem
@@ -20,10 +22,10 @@ func withProblemFallback(mux *http.ServeMux) http.Handler {
 		allowed := allowedMethods(mux, r)
 		if len(allowed) > 0 {
 			w.Header().Set("Allow", strings.Join(allowed, ", "))
-			writeProblem(w, r, http.StatusMethodNotAllowed, "method not allowed for this path", nil)
+			httpx.WriteProblem(w, r, http.StatusMethodNotAllowed, "method not allowed for this path", nil)
 			return
 		}
-		writeProblem(w, r, http.StatusNotFound, "no such route", nil)
+		httpx.WriteProblem(w, r, http.StatusNotFound, "no such route", nil)
 	})
 }
 

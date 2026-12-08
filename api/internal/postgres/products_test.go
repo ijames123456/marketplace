@@ -61,11 +61,11 @@ func truncate(t *testing.T, pool *pgxpool.Pool, sql string) {
 }
 
 // newTestRepo returns a repository over an EMPTY products table.
-func newTestRepo(t *testing.T) *Repository {
+func newTestRepo(t *testing.T) *ProductRepository {
 	t.Helper()
 	pool := newTestPool(t)
 	truncate(t, pool, "TRUNCATE cart_items, products")
-	return NewRepository(pool)
+	return NewProductRepository(pool)
 }
 
 // Do not use t.Parallel() in this package: all tests share the same tables.
@@ -104,7 +104,7 @@ func TestDatabaseRejectsInvalidData(t *testing.T) {
 }
 
 // assertSaveRejected stops t with Fatal if repo accepts p.
-func assertSaveRejected(t *testing.T, repo *Repository, p catalog.Product) {
+func assertSaveRejected(t *testing.T, repo *ProductRepository, p catalog.Product) {
 	if err := repo.Save(context.Background(), p); err == nil {
 		t.Fatal("expected the database to reject this product")
 	}

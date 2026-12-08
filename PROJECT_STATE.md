@@ -101,6 +101,7 @@
 
 ## In Progress
 - [x] Exercise บทที่ 13 (จำกัด 20 รายการในตะกร้าแม้ส่งพร้อมกัน) — Claude ใส่ใน api/ และ web/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker), npm format:check/lint/test 72 กรณี/build ผ่าน; ถอด lock แล้ว test ล้ม; ไม่ได้ลองในเบราว์เซอร์
+- [x] Refactor โครงสร้าง api/ ตามคำขอผู้เรียน: แยก httpapi เป็น httpx, products, accounts; postgres.Repository เป็น ProductRepository; ลบ Service.CreateProduct; เพิ่ม Service.ReserveMany (ไม่มี endpoint); 422 ของคำค้นยาวเกินตอบ field `q` (เดิม `query`) — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; ไม่ได้ลอง curl หรือเบราว์เซอร์; โค้ดและ path ที่ยกมาในบทเรียนยังเป็นแบบเก่า
 - [x] Swagger UI ที่ `/docs` (flag `-docs`, checkpoint W2) — gofmt, vet, lint, test ผ่าน; Edge headless: CSS โหลดผ่าน SRI, endpoint ครบ, Try it out ของ GET /healthz ได้ 200 (login ผ่าน UI ยังไม่ได้ลอง); `-race` และ integration test ไม่ได้รัน
 - [x] Exercise บทที่ 12 (กลับไปหน้าเดิมหลัง login) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm lint, test 61 กรณีและ build ผ่าน; Chrome และ Edge กลับหน้าเดิมได้; ไปทางหน้าสมัครแล้วไม่จำหน้าเดิม
 - [x] Exercise บทที่ 11 (POST /products ต้อง login) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) และ curl กับ memory store ผ่าน
@@ -133,7 +134,6 @@
 - ILIKE กับตัวอักษรนอก ASCII ขึ้นกับ locale ของ DB
 - ไม่ทราบพฤติกรรม image postgres 18+ เรื่อง path ของ data volume — ตรวจก่อนอัปเกรด
 - ชั่วโมง W1 (ประมาณการจาก estimated_hours): บทที่ 1–6 = 21.5 ชม. เทียบแผน 15 ชม. (ไม่รวม Platform 6 ชม. ที่ข้าม) → เกิน ~6.5 ชม.; **ยังไม่ทราบเวลาจริงที่ผู้เรียนใช้** (Open Question)
-- Service.CreateProduct (เก่า) ไม่ตรวจ ID ว่าง — ควรลบเมื่อไม่มีใครใช้
 - **POST /products: ผู้ใช้ที่สมัครได้ทุกคนสร้างสินค้าได้ (ยังไม่มี authorization), ไม่มี rate limit และไม่ idempotent** — ห้าม deploy
 - **POST /users, POST /sessions ไม่มี rate limit** — เดารหัสได้ และ argon2 19 MiB ต่อครั้งทำให้หน่วยความจำหมดได้
 - POST /users ตอบ 409 จึงเปิดเผยว่าอีเมลไหนสมัครแล้ว; ไม่มียืนยันอีเมล, ตรวจรหัสที่เคยรั่ว, เปลี่ยนรหัส, ออกจากทุกอุปกรณ์
@@ -191,6 +191,6 @@
 | api/migrations/, api/scripts/ | migration SQL, migrate.sh, seed, init-test-db |
 | api/docker-compose.yml | PostgreSQL 16 สำหรับพัฒนา |
 | api/cmd/api/ | HTTP server (main.go: timeouts, graceful shutdown) |
-| api/internal/httpapi/ | REST adapter: handler, Problem Details, middleware, tests |
+| api/internal/httpapi/ | REST adapter: ต่อ route, middleware, tests ระดับ API; `products/`, `accounts/`, `carts/` = handler ตาม domain; `httpx/` = Problem Details, decode, error mapping |
 | api/ | Go module ของ Capstone (`github.com/ijames123456/marketplace/api`) |
 | api/internal/catalog/ | Domain สินค้า: Service ที่ REST และ MCP จะใช้ร่วมกัน |

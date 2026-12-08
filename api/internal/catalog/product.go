@@ -4,6 +4,7 @@
 package catalog
 
 import (
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
@@ -12,6 +13,7 @@ import (
 const (
 	MaxNameLen        = 200  // characters, not bytes
 	MaxDescriptionLen = 2000 // characters, not bytes
+	MaxQueryLen       = 100  // characters, not bytes
 )
 
 // Money is an amount in satang (1 baht = 100 satang).
@@ -46,16 +48,16 @@ func (p Product) Validate() error {
 		problems = append(problems, FieldError{Field: "name", Message: "must not be empty"})
 	}
 	if utf8.RuneCountInString(p.Name) > MaxNameLen {
-		problems = append(problems, FieldError{Field: "name", Message: "must be at most 200 characters"})
+		problems = append(problems, FieldError{Field: "name", Message: fmt.Sprintf("must be at most %d characters", MaxNameLen)})
 	}
 	if utf8.RuneCountInString(p.Description) > MaxDescriptionLen {
-		problems = append(problems, FieldError{Field: "description", Message: "must be at most 2000 characters"})
+		problems = append(problems, FieldError{Field: "description", Message: fmt.Sprintf("must be at most %d characters", MaxDescriptionLen)})
 	}
 	if p.Price <= 0 {
 		problems = append(problems, FieldError{Field: "price", Message: "must be greater than 0"})
 	}
 	if p.Price > MaxPrice {
-		problems = append(problems, FieldError{Field: "price", Message: "must be at most 100000000 satang"})
+		problems = append(problems, FieldError{Field: "price", Message: fmt.Sprintf("must be at most %d satang", MaxPrice)})
 	}
 	if p.Stock < 0 {
 		problems = append(problems, FieldError{Field: "stock", Message: "must not be negative"})

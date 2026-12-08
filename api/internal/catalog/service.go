@@ -66,12 +66,12 @@ type Page struct {
 //
 // in carries the query, the in-stock filter, the cursor (After) and the page
 // size (0 = DefaultPageSize). It returns the page (Items is never nil;
-// NextAfter is "" on the last page), a *ValidationError for a query over 100
+// NextAfter is "" on the last page), a *ValidationError for a query over MaxQueryLen
 // characters or a limit outside 1..MaxPageSize, or the wrapped Repository error.
 func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, error) {
 	var problems []FieldError
-	if utf8.RuneCountInString(in.Query) > 100 { // characters, not bytes
-		problems = append(problems, FieldError{Field: "query", Message: "must be at most 100 characters"})
+	if utf8.RuneCountInString(in.Query) > MaxQueryLen { // characters, not bytes
+		problems = append(problems, FieldError{Field: "query", Message: fmt.Sprintf("must be at most %d characters", MaxQueryLen)})
 	}
 	limit := in.Limit
 	switch {
@@ -104,19 +104,6 @@ func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, err
 		page.NextAfter = page.Items[limit-1].ID
 	}
 	return page, nil
-}
-
-// CreateProduct validates and stores a new product.
-// p is stored as given, including its ID. It returns a *ValidationError, the
-// wrapped Repository error, or nil.
-func (s *Service) CreateProduct(ctx context.Context, p Product) error {
-	if err := p.Validate(); err != nil {
-		return err // already a *ValidationError; no extra context needed
-	}
-	if err := s.repo.Save(ctx, p); err != nil {
-		return fmt.Errorf("save product %q: %w", p.ID, err)
-	}
-	return nil
 }
 
 // NewProduct is the input for AddProduct. It has no ID: the server assigns it.

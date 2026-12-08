@@ -1,7 +1,3 @@
-// Package postgres implements catalog.Repository on top of PostgreSQL using
-// the pgx driver. Nothing outside this package (and main.go, which wires it
-// up) knows that a database exists: Service and the HTTP handlers only see
-// the catalog.Repository interface.
 package postgres
 
 import (
@@ -10,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,46 +63,23 @@ const (
 		RETURNING ` + columns
 )
 
-// Repository stores products in PostgreSQL.
-type Repository struct {
+// ProductRepository stores products in PostgreSQL.
+type ProductRepository struct {
 	pool *pgxpool.Pool
 }
 
 // Compile-time check, same idea as in memory.go.
-var _ catalog.Repository = (*Repository)(nil)
+var _ catalog.Repository = (*ProductRepository)(nil)
 
-// NewRepository takes an already opened pool. The caller owns the pool and
-// closes it (see Open and main.go). It returns a Repository that uses pool.
-func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool}
-}
-
-// Open creates a connection pool and fails fast if the database is unreachable.
-//
-// A pool keeps a limited number of connections open and lends them to
-// concurrent requests. Every PostgreSQL connection is a separate server
-// process, so the pool size must stay well below the server's max_connections.
-//
-// dsn is the connection string (it holds the password: never log it); ctx
-// bounds the attempt and the ping has its own 5-second limit. It returns the
-// pool, which the caller must Close, or an error.
-func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		return nil, fmt.Errorf("create connection pool: %w", err)
-	}
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("reach database: %w", err)
-	}
-	return pool, nil
+// NewProductRepository takes an already opened pool. The caller owns the pool and
+// closes it (see Open and main.go). It returns a ProductRepository that uses pool.
+func NewProductRepository(pool *pgxpool.Pool) *ProductRepository {
+	return &ProductRepository{pool: pool}
 }
 
 // Get returns the product with the given id, catalog.ErrNotFound when there
 // is none, or a wrapped driver or context error.
-func (r *Repository) Get(ctx context.Context, id string) (catalog.Product, error) {
+func (r *ProductRepository) Get(ctx context.Context, id string) (catalog.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, getSQL, id))
 	// Translate the driver's "no rows" into OUR domain error. Callers
 	// (Service, handlers) must not know about pgx.
@@ -123,7 +95,7 @@ func (r *Repository) Get(ctx context.Context, id string) (catalog.Product, error
 // Search returns the products selected by p, ordered by ID and at most
 // p.Limit of them. The slice is never nil. It returns an error when p.Limit is
 // below 1, or a wrapped driver or context error.
-func (r *Repository) Search(ctx context.Context, p catalog.SearchParams) ([]catalog.Product, error) {
+func (r *ProductRepository) Search(ctx context.Context, p catalog.SearchParams) ([]catalog.Product, error) {
 	if p.Limit < 1 {
 		return nil, fmt.Errorf("search products: limit must be at least 1, got %d", p.Limit)
 	}
@@ -170,7 +142,7 @@ func appendRow(result []catalog.Product, rows pgx.Rows) ([]catalog.Product, erro
 
 // Save inserts p, or replaces the row with the same ID (upsert). It returns a
 // wrapped driver or context error, or nil.
-func (r *Repository) Save(ctx context.Context, p catalog.Product) error {
+func (r *ProductRepository) Save(ctx context.Context, p catalog.Product) error {
 	_, err := r.pool.Exec(ctx, saveSQL, p.ID, p.Name, p.Description, int64(p.Price), p.Stock)
 	if err != nil {
 		return wrapErr(ctx, fmt.Sprintf("save product %q", p.ID), err)
@@ -182,7 +154,7 @@ func (r *Repository) Save(ctx context.Context, p catalog.Product) error {
 // returns the updated product. It returns an error for qty < 1,
 // catalog.ErrNotFound, catalog.ErrInsufficientStock or a wrapped driver error,
 // and then changes nothing.
-func (r *Repository) ReserveStock(ctx context.Context, id string, qty int) (catalog.Product, error) {
+func (r *ProductRepository) ReserveStock(ctx context.Context, id string, qty int) (catalog.Product, error) {
 	if qty < 1 {
 		return catalog.Product{}, fmt.Errorf("reserve stock: qty must be at least 1, got %d", qty)
 	}
@@ -222,29 +194,11 @@ func scanProduct(row scanner) (catalog.Product, error) {
 	return p, nil
 }
 
-// wrapErr adds context to a driver error. If the request's context has
-// already finished, THAT is the real cause, so it is reported (wrapped with
-// %w) and errors.Is(err, context.DeadlineExceeded / context.Canceled) works
-// for the HTTP layer regardless of how the driver words its own error.
-//
-// The driver error itself is wrapped too and may contain row values or
-// connection details: it belongs in logs only, never in an HTTP response
-// (httpapi.writeError already guarantees that for unknown errors).
-//
-// op names the failed operation for the log. It returns the wrapped error;
-// it never returns nil.
-func wrapErr(ctx context.Context, op string, err error) error {
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return fmt.Errorf("%s: %w", op, ctxErr)
-	}
-	return fmt.Errorf("%s: %w", op, err)
-}
-
 // ReserveMany reserves every item in one transaction, or none of them. It
 // returns an error for a qty below 1, catalog.ErrNotFound,
 // catalog.ErrInsufficientStock or a wrapped driver error, and then the
 // transaction is rolled back; nil means every item was reserved.
-func (r *Repository) ReserveMany(ctx context.Context, items []catalog.Reservation) error {
+func (r *ProductRepository) ReserveMany(ctx context.Context, items []catalog.Reservation) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return wrapErr(ctx, "begin reservation", err)

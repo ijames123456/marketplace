@@ -165,7 +165,7 @@ func openPostgresStore(ctx context.Context, logger *slog.Logger) (stores, func()
 	}
 	logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
 	data := stores{
-		products: postgres.NewRepository(pool),
+		products: postgres.NewProductRepository(pool),
 		users:    postgres.NewAuthRepository(pool),
 		carts:    postgres.NewCartRepository(pool),
 	}

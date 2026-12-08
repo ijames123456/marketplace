@@ -29,7 +29,7 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 
 ## Domain rules
 - Name must not be blank and is at most 200 characters; Description at most 2000; search query at most 100 (characters, not bytes).
-- Price > 0; Stock ≥ 0; no maximum is defined yet.
+- Price > 0 and at most 100,000,000 satang; Stock ≥ 0, with no maximum yet.
 - The server assigns IDs (`p_` + 128 random bits). Clients cannot choose them.
 - `Save` is an upsert.
 - Reserving stock is one atomic step in the Repository (never `Get` then `Save`); a failed reservation changes nothing.
@@ -48,7 +48,9 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 | `internal/catalog` | Domain, validation, use cases | Know about HTTP or the database |
 | `internal/auth` | Users, passwords, sessions | Know about HTTP, cookies, the database or the catalog |
 | `internal/cart` | Cart rules and use cases; reads products through `catalog.Service` | Know about HTTP, the database or auth |
-| `internal/httpapi` | HTTP ↔ Service translation, error → status | Hold business rules |
+| `internal/httpapi` | Routing and middleware | Hold business rules |
+| `internal/httpapi/products`, `internal/httpapi/accounts`, `internal/httpapi/carts` | HTTP ↔ Service translation, one package per domain | Hold business rules or import each other |
+| `internal/httpapi/httpx` | Shared Problem, decoding, responses, error → status | Hold business rules or import the handler packages |
 | `internal/postgres` | SQL, and mapping driver errors to domain errors | Expose pgx types to Service or handlers |
 | `cmd/api` | Wiring, timeouts, graceful shutdown | |
 
