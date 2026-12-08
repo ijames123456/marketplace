@@ -30,11 +30,15 @@ curl 'localhost:8080/products?in_stock=true'
 
 ## Run everything
 
+Requires Docker, `psql`, Go, Node 22.22 or later and bash 4.3 or later (Git Bash on Windows; the macOS system bash is too old).
+
 ```bash
-scripts/dev.sh    # database, API and web UI; Ctrl+C stops the API and web UI
+scripts/dev.sh    # database, API and web UI; then open http://localhost:5173
 ```
 
-Uses PostgreSQL on port 5433; set `DB_PORT` to change it. Run `npm ci` in `web/` after dependencies change.
+Ctrl+C stops the API and web UI. The database keeps running; stop it with `docker compose down` in `api/`.
+
+Uses PostgreSQL on port 5433; set `DEV_DB_PORT` to change it. The script ignores `DB_PORT` and `DATABASE_URL`. Run `npm ci` in `web/` after dependencies change.
 
 ## Run with PostgreSQL
 
