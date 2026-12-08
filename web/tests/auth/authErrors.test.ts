@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { ApiError } from "../api/client";
-import { CookieNotStoredError, loginProblem, logoutMessage, registerProblem } from "./authErrors";
+import { ApiError } from "../../src/api/client";
+import { CookieNotStoredError, loginProblem, logoutMessage, registerProblem } from "../../src/auth/authErrors";
 
 /**
  * @param status - the HTTP status

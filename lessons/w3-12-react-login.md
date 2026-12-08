@@ -131,7 +131,7 @@ Go ตรวจตามลำดับนี้ (จาก `net/http/csrf.go`):
 
 ## 8. Test
 
-- `test-utils.tsx`: `stubFetch` ตอบ `/api/me` แยก และไม่บันทึกใน mock ไม่อย่างนั้น `/me` จะปนกับ assertion เรื่อง "request ล่าสุด"
+- `tests/test-utils.tsx`: `stubFetch` ตอบ `/api/me` แยก และไม่บันทึกใน mock ไม่อย่างนั้น `/me` จะปนกับ assertion เรื่อง "request ล่าสุด"
 - `me` เป็นฟังก์ชัน จึงจำลอง "ก่อน login ได้ 401 หลัง login ได้ 200" ได้
 - 204 ต้องสร้างด้วย `new Response(null, { status: 204 })` ใส่ body จะ throw
 - ตรวจว่าไม่เขียน Web Storage ด้วย `vi.spyOn(Storage.prototype, "setItem")`

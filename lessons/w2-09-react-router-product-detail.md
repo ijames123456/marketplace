@@ -102,7 +102,7 @@ type State =
 
 **โจทย์:** ให้ `q` และ `in_stock` อยู่ใน URL เช่น `/?q=usb&in_stock=true` เปิด URL นี้ตรง ๆ ต้องได้ช่องค้นหาและผลที่ตรงกัน
 
-1. เขียน test ใน `App.test.tsx` ก่อน แล้วรันให้ล้ม
+1. เขียน test ใน `tests/App.test.tsx` ก่อน แล้วรันให้ล้ม
 2. แก้ `ProductListPage` ใน `ProductListPage.tsx`
 
 **คำใบ้**

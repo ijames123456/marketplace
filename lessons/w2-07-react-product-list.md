@@ -66,7 +66,7 @@ items.push(...page.items);            // ❌ array ตัวเดิม React �
 setItems((old) => [...old, ...page.items]);  // ✅
 ```
 
-## 4. โครงสร้าง `web/src`
+## 4. โครงสร้าง `web/src` และ `web/tests`
 
 | ไฟล์ | หน้าที่ | เทียบกับฝั่ง Go |
 |---|---|---|
@@ -75,7 +75,7 @@ setItems((old) => [...old, ...page.items]);  // ✅
 | `products/useProducts.ts` | state ของการแบ่งหน้า | |
 | `products/ProductResults.tsx` | แสดงผลและสถานะ | |
 | `products/ProductListPage.tsx` | ฟอร์มค้นหา | |
-| `App.test.tsx` | test จากมุมผู้ใช้ | |
+| `tests/App.test.tsx` | test จากมุมผู้ใช้ | |
 
 อ่านตามลำดับนี้
 
@@ -122,7 +122,7 @@ useEffect(() => {
 
 **โจทย์:** ค้นหาเองเมื่อหยุดพิมพ์ 300 ms โดยพิมพ์ `usb` ต้องไม่ยิง request ของ `u` และ `us` ปุ่มค้นหายังใช้ได้
 
-1. เขียน test ใน `App.test.tsx` ก่อน แล้วรันให้เห็นว่าล้ม
+1. เขียน test ใน `tests/App.test.tsx` ก่อน แล้วรันให้เห็นว่าล้ม
 2. แก้ `ProductListPage.tsx`
 
 **คำใบ้:** effect + `setTimeout` + cleanup
