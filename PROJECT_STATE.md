@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: ยืนยัน pgx + PostgreSQL บนเครื่องผู้เรียน
+> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 8 contract test
 
 ## Current
 - Week: 2
-- Phase: Frontend (React)
+- Phase: Backend (contract test)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026)
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -38,8 +38,8 @@
 | UCP | 2026-01-11 | 2026-12-01 | https://developers.googleblog.com/en/under-the-hood-universal-commerce-protocol-ucp/ |
 | AP2 | v0.2 | 2026-12-01 | https://ap2-protocol.org/ap2/specification/ |
 | PostgreSQL | 19.0 GA (2026-11-19); 18.7; 16.x (ทดสอบ 16.15, ซัพพอร์ตถึง 2028-11-09) | 2026-12-04 | https://www.postgresql.org/support/versioning |
-| pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.0 | 2026-12-08 | api/go.mod |
-| Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.25; go.mod = 1.25.0 | 2026-12-08 | เครื่องผู้เรียน |
+| pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.7 | 2026-12-08 | api/go.mod |
+| Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.25; go.mod = 1.25.7 | 2026-12-08 | เครื่องผู้เรียน |
 
 ## Done
 - [x] รีวิวและปรับชุด Prompt เป็น v2
@@ -70,12 +70,15 @@
 - [x] Checkpoint W1: `go test -race ./...` ผ่านทุกแพ็กเกจ; checklist 5.7 ผ่าน (ขั้น 12 ปิด process ด้วย kill ไม่ใช่ Ctrl+C); Platform ข้าม
 - [x] บทที่ 7 React เทียบ Vue (lessons/w2-07-react-product-list.md) + web/: ค้นหา, in_stock, โหลดเพิ่ม — test 3 กรณีและ build ผ่าน; ดูหน้าจริงกับ Go API ใน Edge headless (ปุ่มโหลดเพิ่มยังไม่ได้ลองกับ API จริง)
 
+- [x] บทที่ 8 contract test (lessons/w2-08-openapi-contract-test.md): httpapi/contract_test.go; openapi.yaml เพิ่ม 500/503; เอกสารผ่านตัวตรวจ OpenAPI ของ libopenapi-validator แล้ว — gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
+
 ## In Progress
+- [x] Exercise บทที่ 8 (ทุก status ใน openapi.yaml ต้องมี test) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, test และ `-race -count=3` (docker) ผ่าน
 - [x] Exercise บทที่ 7 (debounce 300 ms) — Claude ใส่ใน web/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); test 4 กรณีและ build ผ่าน
 - [x] Exercise บทที่ 1, 2, 4, 5 — Claude ใส่ใน api/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 ## Next
-2. บทที่ 8 (W2): หน้ารายละเอียดสินค้า + Router หรือ contract test ของ OpenAPI
+2. หน้ารายละเอียดสินค้า + Router; เปิด openapi.yaml ใน Swagger UI (checkpoint W2)
 3. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
 
 ## Open Questions
@@ -95,7 +98,8 @@
 - **POST /products ไม่มี auth/rate limit และไม่ idempotent** — ห้าม deploy ก่อนทำ auth (W4) และ Idempotency-Key (Checkout)
 - ลำดับการเรียง id ใน Postgres ขึ้นกับ collation ของ DB ต่างจากการเทียบไบต์ของ Go ได้
 - keyset เรียงด้วย id เท่านั้น (ยังเรียงตามราคา/ชื่อไม่ได้); ไม่มียอดรวมทั้งหมด (ตั้งใจ)
-- openapi.yaml ไม่มี contract test เทียบกับพฤติกรรมจริง (ทำใน W2)
+- contract test ตรวจเฉพาะ response: ฟิลด์เกินและข้อจำกัดของ request ยังไม่ถูกตรวจ
+- libopenapi-validator ปักที่ 0.14.0 (ใหม่กว่านี้ต้อง Go 1.26); go directive ใน go.mod = 1.25.7
 - ตรวจ unknown field ใน decode.go อิงข้อความ error ของ encoding/json (เปราะ; มี test จับ)
 - Validate ยังไม่จำกัดค่าสูงสุดของ stock (price จำกัดแล้ว 100,000,000 สตางค์)
 - **ReserveStock ไม่ปลอดภัยเมื่อเรียกพร้อมกัน (ขายเกินได้)** — ห้ามเปิดผ่าน HTTP/MCP ก่อนทำ atomic update ใน W3
@@ -118,6 +122,7 @@
 | api/scripts/verify.sh | ตรวจรวม: gofmt, vet, test -race, (+ฐานข้อมูล) แยก PASS/FAIL/SKIP |
 | web/ | React + TypeScript (Vite) หน้ารายการสินค้า |
 | lessons/w2-07-react-product-list.md | บทที่ 7 |
+| lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
 | api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |

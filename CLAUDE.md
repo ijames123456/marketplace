@@ -27,7 +27,7 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 - `npm test` · `npm run build` (includes the type check)
 
 ## Code rules
-- A change in API behaviour must also update `openapi.yaml` (there is no contract test yet).
+- A change in API behaviour must also update `openapi.yaml` (`internal/httpapi/contract_test.go` checks responses only).
 - Every Repository must pass `internal/catalog/repotest`.
 - SQL uses `$n` placeholders only; never build it from input.
 - Migrations are forward-only: never edit an applied file, add a new one.
