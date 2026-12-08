@@ -1,3 +1,4 @@
+import { ApiError } from "../api/client";
 import type { Messages } from "./messages";
 
 /**
@@ -17,5 +18,7 @@ export function errorMessage(err: unknown): string {
  */
 export function loadMessage(err: unknown, t: Messages): string {
   // fetch rejects with a TypeError when the server cannot be reached at all.
-  return err instanceof TypeError ? t.unreachable : errorMessage(err);
+  if (err instanceof TypeError) return t.unreachable;
+  if (err instanceof ApiError && err.status >= 500) return t.serverError;
+  return errorMessage(err);
 }
