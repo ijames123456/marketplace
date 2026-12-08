@@ -81,3 +81,58 @@ func (r *MemoryRepository) Save(ctx context.Context, p Product) error {
 	r.products[p.ID] = p
 	return nil
 }
+
+func (r *MemoryRepository) ReserveStock(ctx context.Context, id string, qty int) (Product, error) {
+	if err := ctx.Err(); err != nil {
+		return Product{}, err
+	}
+	if qty < 1 { // a negative qty would ADD stock
+		return Product{}, fmt.Errorf("reserve stock: qty must be at least 1, got %d", qty)
+	}
+	// One write lock around read, check and write: no other goroutine can slip
+	// in between. Locking Get and Save separately would not be enough.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.products[id]
+	if !ok {
+		return Product{}, ErrNotFound
+	}
+	if p.Stock < qty {
+		return Product{}, ErrInsufficientStock
+	}
+	p.Stock -= qty
+	r.products[id] = p
+	return p, nil
+}
+
+func (r *MemoryRepository) ReserveMany(ctx context.Context, items []Reservation) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	// A map has no rollback, so build the changes on the side and write them
+	// back only after every item has passed.
+	changed := map[string]Product{}
+	for _, it := range items {
+		if it.Qty < 1 {
+			return fmt.Errorf("reserve many: qty must be at least 1, got %d", it.Qty)
+		}
+		p, ok := changed[it.ID] // the same product may appear twice
+		if !ok {
+			if p, ok = r.products[it.ID]; !ok {
+				return ErrNotFound
+			}
+		}
+		if p.Stock < it.Qty {
+			return ErrInsufficientStock
+		}
+		p.Stock -= it.Qty
+		changed[it.ID] = p
+	}
+	for id, p := range changed {
+		r.products[id] = p
+	}
+	return nil
+}
