@@ -49,7 +49,7 @@ Server flags: `-addr` (default `:8080`), `-store memory|postgres`.
 
 ## Web UI
 
-Requires Node 22.12 or later. Start the API first, then:
+Requires Node 22.22 or later. Start the API first, then:
 
 ```bash
 cd web
@@ -101,7 +101,7 @@ go test -count=1 ./...
 `scripts/verify.sh` runs gofmt, vet, `test -race` and the integration tests together. `-race` needs gcc. Without it (common on Windows), run the tests in Docker from PowerShell in the `api` folder:
 
 ```powershell
-docker run --rm --network api_default -v "${PWD}:/src:ro" -w /src -e TEST_DATABASE_URL='postgres://marketplace:dev@db:5432/marketplace_test?sslmode=disable' golang:1.25 go test -race -count=1 ./...
+docker run --rm --network api_default -v "${PWD}:/src:ro" -w /src -e TEST_DATABASE_URL='postgres://marketplace:dev@db:5432/marketplace_test?sslmode=disable' golang:1.26 go test -race -count=1 ./...
 ```
 
 ## Key decisions and trade-offs
