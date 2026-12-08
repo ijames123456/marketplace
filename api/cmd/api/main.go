@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	apispec "github.com/ijames123456/marketplace/api"
 	"github.com/ijames123456/marketplace/api/internal/auth"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/httpapi"
@@ -37,6 +38,7 @@ func main() {
 func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
 	store := flag.String("store", "memory", `where data lives: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
+	docs := flag.Bool("docs", false, "serve Swagger UI at /docs (development only)")
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -64,9 +66,14 @@ func run() error {
 		return err
 	}
 
+	var opts []httpapi.Option
+	if *docs {
+		opts = append(opts, httpapi.WithDocs(apispec.OpenAPI))
+	}
+
 	srv := &http.Server{
 		Addr:    *addr,
-		Handler: httpapi.NewHandler(svc, authSvc, logger, 5*time.Second),
+		Handler: httpapi.NewHandler(svc, authSvc, logger, 5*time.Second, opts...),
 		// The zero value of http.Server has NO timeouts: one slow or malicious
 		// client could hold a connection open forever.
 		ReadHeaderTimeout: 5 * time.Second,

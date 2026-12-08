@@ -28,9 +28,9 @@ type handler struct {
 
 // NewHandler builds the routes and wraps them in middleware.
 // svc and authSvc run the use cases, logger receives access and error logs, and
-// requestTimeout is the deadline given to every request. It returns the
-// complete http.Handler.
-func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger, requestTimeout time.Duration) http.Handler {
+// requestTimeout is the deadline given to every request, and opts add optional
+// routes. It returns the complete http.Handler.
+func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger, requestTimeout time.Duration, opts ...Option) http.Handler {
 	h := &handler{svc: svc, auth: authSvc, logger: logger}
 
 	// Go 1.22+ ServeMux understands methods and {wildcards} in patterns.
@@ -43,6 +43,9 @@ func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger
 	mux.HandleFunc("POST /sessions", h.login)
 	mux.HandleFunc("DELETE /sessions/current", h.logout)
 	mux.HandleFunc("GET /me", h.requireUser(h.me))
+	for _, opt := range opts {
+		opt(mux)
+	}
 
 	// First in the list = outermost. The ID must exist before the logger runs,
 	// and the logger must sit outside recoverer so it also records panics as 500.
