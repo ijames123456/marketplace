@@ -1,25 +1,58 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Route, Routes, useSearchParams } from "react-router";
+import { ProductDetailPage } from "./ProductDetail";
 import { ProductResults } from "./ProductResults";
 
+// The route table. The router itself is added outside (main.tsx or a test).
 export function App() {
-  const [draft, setDraft] = useState(""); // what is typed
-  const [q, setQ] = useState(""); // what was searched
-  const [inStock, setInStock] = useState(false);
+  return (
+    <main>
+      <h1>Marketplace</h1>
+      <Routes>
+        <Route path="/" element={<ProductListPage />} />
+        <Route path="/products/:id" element={<ProductDetailPage />} />
+        <Route path="*" element={<p>ไม่พบหน้านี้</p>} />
+      </Routes>
+    </main>
+  );
+}
+
+function ProductListPage() {
+  // The URL, not component state, owns the search: it survives Back, refresh and
+  // sharing the link, while useState dies when this page unmounts.
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? ""; // what was searched: the URL owns it
+  const inStock = params.get("in_stock") === "true";
+  // The draft stays local: half-typed text is not a search yet.
+  const [draft, setDraft] = useState(q);
+
+  function setParam(name: string, value: string) {
+    // The updater form reads the latest URL. The debounce timer holds an old
+    // render's closure, which could otherwise undo a checkbox ticked meanwhile.
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true }, // typing must not fill the history
+    );
+  }
 
   // Debounce: every keystroke cancels the previous timer, so only a 300 ms pause searches.
   useEffect(() => {
-    const timer = setTimeout(() => setQ(draft.trim()), 300);
+    const timer = setTimeout(() => setParam("q", draft.trim()), 300);
     return () => clearTimeout(timer);
   }, [draft]);
 
   function submit(event: FormEvent) {
     event.preventDefault(); // Vue: @submit.prevent
-    setQ(draft.trim());
+    setParam("q", draft.trim());
   }
 
   return (
-    <main>
-      <h1>Marketplace</h1>
+    <>
       <form onSubmit={submit}>
         {/* A controlled input is v-model written out by hand. */}
         <input
@@ -31,12 +64,12 @@ export function App() {
         />
         <button type="submit">ค้นหา</button>
         <label>
-          <input type="checkbox" checked={inStock} onChange={(e) => setInStock(e.target.checked)} />
+          <input type="checkbox" checked={inStock} onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")} />
           เฉพาะที่มีของ
         </label>
       </form>
       {/* A new key throws the old component away, so items and cursor reset. */}
       <ProductResults key={JSON.stringify([q, inStock])} q={q} inStock={inStock} />
-    </main>
+    </>
   );
 }

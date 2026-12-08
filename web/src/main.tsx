@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import "./styles.css";
 
@@ -7,6 +8,9 @@ import "./styles.css";
 // to expose effects that forget to clean up.
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    {/* BrowserRouter is createWebHistory() */}
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 );
