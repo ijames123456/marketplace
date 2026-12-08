@@ -73,7 +73,7 @@
 - [x] บทที่ 8 contract test (lessons/w2-08-openapi-contract-test.md): httpapi/contract_test.go; openapi.yaml เพิ่ม 500/503; เอกสารผ่านตัวตรวจ OpenAPI ของ libopenapi-validator แล้ว — gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 - [x] บทที่ 9 React Router (lessons/w2-09-react-router-product-detail.md): route /products/:id — npm test 8 กรณีและ build ผ่าน; ดู 4 URL กับ Go API ใน Edge headless (การคลิกและ Back ในเบราว์เซอร์ยังไม่ได้ลอง)
-- [x] CI: .github/workflows/ci.yml (api: gofmt, vet, golangci-lint v2.15.0, migrate, test -race กับ PostgreSQL 16; web: npm ci, lint (oxlint), test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; รันผ่านบน GitHub Actions ใน PR #3 (ขั้น lint เพิ่มภายหลัง: รันผ่านบนเครื่อง ยังไม่ได้รันบน GitHub Actions)
+- [x] CI: .github/workflows/ci.yml (api: gofmt, vet, golangci-lint v2.15.0, migrate, test -race กับ PostgreSQL 16; web: npm ci, lint (oxlint), test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; รันผ่านบน GitHub Actions ใน PR #3 (ขั้น lint เพิ่มภายหลัง: รันผ่านบน GitHub Actions ใน PR #7)
 - [x] Security: .github/workflows/security.yml (govulncheck, npm audit, gitleaks; รันซ้ำทุกวันจันทร์); ปัก `toolchain go1.26.11` เพราะ go1.25.7 มีช่องโหว่ stdlib; ไม่ใส่ CodeQL/dependency review (repo เป็น private ต้องใช้แพลนเสียเงิน)
 
 - [x] บทที่ 10 ตัดสต็อกแบบ atomic (lessons/w3-10-atomic-stock.md): Repository.ReserveStock (breaking change ของ interface) + contract test พร้อมกัน — gofmt, vet, test, integration test `-count=10` และ `-race -count=3` (docker + ฐานข้อมูล) ผ่าน
