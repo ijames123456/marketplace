@@ -77,9 +77,9 @@ function CartView() {
       ) : (
         <div className={`${surface} p-4`}>
           {/* role="list": Safari drops list semantics when the markers are styled away. */}
-          <ul
+          <ul /* NOSONAR S6822: redundant role */
             role="list"
-            /* NOSONAR S6822: redundant role */ className="divide-y divide-stone-200 dark:divide-stone-700"
+            className="divide-y divide-stone-200 dark:divide-stone-700"
           >
             {items.map((line) => (
               <CartRow
