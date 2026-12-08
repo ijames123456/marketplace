@@ -82,3 +82,48 @@ func assertReserved(t *testing.T, svc *Service, tc reserveStockCase, p Product, 
 		t.Errorf("returned %d, stored %d, want %d", p.Stock, stored.Stock, tc.wantStock)
 	}
 }
+
+// reserveManyInput is one rejected input of TestServiceReserveManyRejects.
+type reserveManyInput struct {
+	name      string
+	items     []Reservation
+	wantField string
+}
+
+// TestServiceReserveManyRejects checks that an empty list and a qty below 1
+// give a *ValidationError. t is the test.
+func TestServiceReserveManyRejects(t *testing.T) {
+	tests := []reserveManyInput{
+		{"no items", nil, "items"},
+		{"zero qty", []Reservation{{ID: "p1", Qty: 0}}, "qty"},
+		{"negative qty", []Reservation{{ID: "p1", Qty: 1}, {ID: "p2", Qty: -1}}, "qty"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) { assertReserveManyRejected(t, tc) })
+	}
+}
+
+// assertReserveManyRejected reports an error through t unless reserving
+// tc.items fails with a *ValidationError on tc.wantField.
+func assertReserveManyRejected(t *testing.T, tc reserveManyInput) {
+	err := NewService(NewMemoryRepository()).ReserveMany(context.Background(), tc.items)
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Fields[0].Field != tc.wantField {
+		t.Errorf("err = %v, want a ValidationError on %q", err, tc.wantField)
+	}
+}
+
+// TestServiceReserveMany checks that valid items reach the Repository and that
+// its errors stay detectable with errors.Is. t is the test.
+func TestServiceReserveMany(t *testing.T) {
+	ctx := context.Background()
+	svc := NewService(NewMemoryRepository(Product{ID: "p1", Name: "x", Price: 1, Stock: 2}))
+
+	if err := svc.ReserveMany(ctx, []Reservation{{ID: "p1", Qty: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	err := svc.ReserveMany(ctx, []Reservation{{ID: "p1", Qty: 1}})
+	if !errors.Is(err, ErrInsufficientStock) {
+		t.Errorf("err = %v, want ErrInsufficientStock", err)
+	}
+}
