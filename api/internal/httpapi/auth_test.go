@@ -53,6 +53,20 @@ func loginCookie(t *testing.T, h http.Handler) *http.Cookie {
 	return onlyCookie(t, rec)
 }
 
+// withCookie returns h as seen by a client that always sends c.
+func withCookie(h http.Handler, c *http.Cookie) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.AddCookie(c)
+		h.ServeHTTP(w, r)
+	})
+}
+
+// loggedIn returns h with the test user registered and logged in.
+func loggedIn(t *testing.T, h http.Handler) http.Handler {
+	t.Helper()
+	return withCookie(h, loginCookie(t, h))
+}
+
 // assertProtected fails t unless c has every attribute the session cookie
 // needs.
 func assertProtected(t *testing.T, c *http.Cookie) {

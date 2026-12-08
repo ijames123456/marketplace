@@ -50,6 +50,7 @@ func checkFallback(t *testing.T, h http.Handler, tc fallbackCase) {
 // satang more is a 422 naming price_satang. t is the test.
 func TestCreateProductPriceUpperBound(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	h = loggedIn(t, h)
 	for price, want := range map[string]int{"100000000": http.StatusCreated, "100000001": http.StatusUnprocessableEntity} {
 		checkPrice(t, h, price, want)
 	}

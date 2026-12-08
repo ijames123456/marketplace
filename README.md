@@ -4,7 +4,7 @@ A marketplace designed so that people and AI agents share one set of business lo
 
 **Status:** the Product Catalog REST API (Go + PostgreSQL) and a product list page (React) work, and the API has login with a session cookie. Cart, MCP, agent and payment are not built yet.
 
-> ⚠️ Creating a product does not require a login yet, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
+> ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
 ## Architecture
 
@@ -87,26 +87,23 @@ The full contract is in [api/openapi.yaml](api/openapi.yaml).
 | GET | `/healthz` | Liveness check |
 | GET | `/products` | Search: `q`, `in_stock`, `limit` (1–100, default 20), `cursor` |
 | GET | `/products/{id}` | Get one product |
-| POST | `/products` | Create a product (the server assigns the ID) |
+| POST | `/products` | Create a product (login required; the server assigns the ID) |
 | POST | `/users` | Register (password of 15–128 characters) |
 | POST | `/sessions` | Log in; sets the session cookie |
 | DELETE | `/sessions/current` | Log out |
 | GET | `/me` | The logged-in user |
 
 ```bash
-curl -H 'Content-Type: application/json' \
-  -d '{"name":"Keyboard","price_satang":129000,"stock":3}' \
-  localhost:8080/products
-```
-
-Register, log in and call `/me`; `jar.txt` keeps the session cookie:
-
-```bash
 body='{"email":"me@example.com","password":"a long enough password"}'
 curl -H 'Content-Type: application/json' -d "$body" localhost:8080/users
 curl -c jar.txt -H 'Content-Type: application/json' -d "$body" localhost:8080/sessions
 curl -b jar.txt localhost:8080/me
+curl -b jar.txt -H 'Content-Type: application/json' \
+  -d '{"name":"Keyboard","price_satang":129000,"stock":3}' \
+  localhost:8080/products
 ```
+
+`jar.txt` keeps the session cookie.
 
 - Prices are integers in satang (`129000` = 1,290 baht).
 - Errors use Problem Details (RFC 9457), except 404/405 for unknown routes, which are still plain text.

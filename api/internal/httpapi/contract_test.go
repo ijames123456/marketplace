@@ -146,6 +146,8 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 
 	// Made before the table: the rows below need a user that already exists.
 	cookie := loginCookie(t, ok)
+	creator := withCookie(ok, cookie)
+	downCreator, hangCreator := loggedIn(t, down), loggedIn(t, hang)
 	anyCookie := &http.Cookie{Name: sessionCookie, Value: "x"}
 	const newUser = `{"email":"new@example.com","password":"correct horse battery staple"}`
 	const wrong = `{"email":"somchai@example.com","password":"wrong password entirely"}`
@@ -175,16 +177,17 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		{name: "get unknown", handler: ok, method: "GET", target: "/products/nope", want: 404},
 		{name: "get with broken storage", handler: broken, method: "GET", target: "/products/p1", want: 500},
 		{name: "list with broken storage", handler: down, method: "GET", target: "/products", want: 500},
-		{name: "create with broken storage", handler: down, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 500},
-		{name: "create too slow", handler: hang, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 503},
+		{name: "create with broken storage", handler: downCreator, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 500},
+		{name: "create too slow", handler: hangCreator, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 503},
 		{name: "get too slow", handler: hang, method: "GET", target: "/products/p1", want: 503},
-		{name: "create", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"x","price_satang":1}`, want: 201},
-		{name: "create malformed", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{`, want: 400},
-		{name: "create too large", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"` + strings.Repeat("a", 70_000) + `"}`, want: 413},
-		{name: "create wrong type", handler: ok, method: "POST", target: "/products", contentType: "text/plain", body: `x`, want: 415},
-		{name: "create invalid", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"","price_satang":0}`, want: 422},
+		{name: "create", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"x","price_satang":1}`, want: 201},
+		{name: "create malformed", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: `{`, want: 400},
+		{name: "create too large", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"` + strings.Repeat("a", 70_000) + `"}`, want: 413},
+		{name: "create wrong type", handler: creator, method: "POST", target: "/products", contentType: "text/plain", body: `x`, want: 415},
+		{name: "create invalid", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"","price_satang":0}`, want: 422},
 	}
 	tests = append(tests,
+		contractCase{name: "create without login", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 401},
 		contractCase{name: "create cross-site", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: valid, fetchSite: "cross-site", want: 403},
 
 		contractCase{name: "register", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: newUser, want: 201},

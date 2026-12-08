@@ -30,6 +30,7 @@ var idPattern = regexp.MustCompile(`^p_[0-9a-f]{32}$`)
 // ID and a Location that really works. t is the test; it returns nothing.
 func TestCreateProduct(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	h = loggedIn(t, h)
 
 	// Charset parameter and surrounding spaces in strings must be accepted/trimmed.
 	rec := post(h, "/products", "application/json; charset=utf-8",
@@ -60,6 +61,7 @@ func TestCreateProduct(t *testing.T) {
 // repeats. t is the test; it returns nothing.
 func TestCreateProductIDsAreUnique(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	h = loggedIn(t, h)
 	seen := map[string]bool{}
 	for i := 0; i < 50; i++ {
 		rec := post(h, "/products", "application/json", `{"name":"x","price_satang":1}`)
@@ -80,6 +82,7 @@ func markUnique(t *testing.T, seen map[string]bool, id string) {
 // t is the test; it returns nothing.
 func TestCreateProductStockDefaultsToZero(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	h = loggedIn(t, h)
 	rec := post(h, "/products", "application/json", `{"name":"x","price_satang":1}`)
 	got := decode[productDTO](t, rec)
 	if rec.Code != http.StatusCreated || got.Stock != 0 || got.InStock {
@@ -91,6 +94,7 @@ func TestCreateProductStockDefaultsToZero(t *testing.T) {
 // public field names. t is the test; it returns nothing.
 func TestCreateProductValidation(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	h = loggedIn(t, h)
 	rec := post(h, "/products", "application/json", `{"name":"   ","price_satang":0,"stock":-1}`)
 
 	if rec.Code != http.StatusUnprocessableEntity {
@@ -114,6 +118,7 @@ func TestCreateProductValidation(t *testing.T) {
 // name limit with Thai text. t is the test; it returns nothing.
 func TestCreateProductLengthLimitsCountCharactersNotBytes(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	h = loggedIn(t, h)
 	// body returns a valid create request whose name is n Thai characters.
 	body := func(n int) string {
 		return `{"name":"` + strings.Repeat("ก", n) + `","price_satang":1}` // Thai: 3 bytes per character
@@ -167,6 +172,7 @@ func TestCreateProductRejectsBadRequests(t *testing.T) {
 func runBadRequestCase(t *testing.T, tc badRequestCase) {
 	repo := seededRepo()
 	h, _ := newHandler(repo, time.Second)
+	h = loggedIn(t, h)
 
 	rec := post(h, "/products", tc.contentType, tc.body)
 
@@ -193,6 +199,7 @@ func runBadRequestCase(t *testing.T, tc badRequestCase) {
 func TestCreateProductCannotOverwriteExisting(t *testing.T) {
 	repo := seededRepo()
 	h, _ := newHandler(repo, time.Second)
+	h = loggedIn(t, h)
 	post(h, "/products", "application/json", `{"id":"p1","name":"HACKED","price_satang":1}`)
 
 	p, err := repo.Get(context.Background(), "p1")

@@ -88,7 +88,7 @@
 - [x] บทที่ 11 Login (lessons/w3-11-session-login.md): internal/auth + authtest, migration 0002, POST /users, POST /sessions, DELETE /sessions/current, GET /me, CSRF — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; curl กับ memory store ผ่าน; ยังไม่ได้ลองจากเบราว์เซอร์
 
 ## In Progress
-- [ ] Exercise บทที่ 11 (POST /products ต้อง login) — เฉลยทดสอบนอก repo แล้ว ไม่ได้ใส่ใน api/ ให้ผู้เรียนทำเอง
+- [x] Exercise บทที่ 11 (POST /products ต้อง login) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) และ curl กับ memory store ผ่าน
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
 - [x] แก้ผล code review ของบทที่ 9: checkbox หลุดระหว่าง debounce (useEffectEvent), ลิงก์กลับเก็บคำค้นไว้, README ต้องใช้ Node 22.22, PROJECT_STATE เป็น LF — npm test 11 กรณีและ build ผ่าน; ยังไม่ได้ลองในเบราว์เซอร์
@@ -114,7 +114,7 @@
 - ไม่ทราบพฤติกรรม image postgres 18+ เรื่อง path ของ data volume — ตรวจก่อนอัปเกรด
 - ชั่วโมง W1 (ประมาณการจาก estimated_hours): บทที่ 1–6 = 21.5 ชม. เทียบแผน 15 ชม. (ไม่รวม Platform 6 ชม. ที่ข้าม) → เกิน ~6.5 ชม.; **ยังไม่ทราบเวลาจริงที่ผู้เรียนใช้** (Open Question)
 - Service.CreateProduct (เก่า) ไม่ตรวจ ID ว่าง — ควรลบเมื่อไม่มีใครใช้
-- **POST /products ไม่ต้อง login, ไม่มี rate limit และไม่ idempotent** — ห้าม deploy ก่อนทำ Exercise 11, rate limit และ Idempotency-Key
+- **POST /products: ผู้ใช้ที่สมัครได้ทุกคนสร้างสินค้าได้ (ยังไม่มี authorization), ไม่มี rate limit และไม่ idempotent** — ห้าม deploy
 - **POST /users, POST /sessions ไม่มี rate limit** — เดารหัสได้ และ argon2 19 MiB ต่อครั้งทำให้หน่วยความจำหมดได้
 - POST /users ตอบ 409 จึงเปิดเผยว่าอีเมลไหนสมัครแล้ว; ไม่มียืนยันอีเมล, ตรวจรหัสที่เคยรั่ว, เปลี่ยนรหัส, ออกจากทุกอุปกรณ์
 - session หมดอายุไม่ถูกลบ; login ใหม่ไม่ยกเลิก session เก่า

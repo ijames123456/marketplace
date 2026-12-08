@@ -38,7 +38,7 @@ func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /products", h.listProducts)
 	mux.HandleFunc("GET /products/{id}", h.getProduct)
-	mux.HandleFunc("POST /products", h.createProduct)
+	mux.HandleFunc("POST /products", h.requireUser(h.createProduct))
 	mux.HandleFunc("POST /users", h.register)
 	mux.HandleFunc("POST /sessions", h.login)
 	mux.HandleFunc("DELETE /sessions/current", h.logout)

@@ -10,7 +10,7 @@ info:
     Every error response is RFC 9457 Problem Details (application/problem+json).
     Login uses a session cookie. Unsafe requests (such as POST and DELETE) that a
     browser sends from another origin are rejected with 403.
-    WARNING: POST /products does not require a login yet and there is no rate
+    WARNING: any registered user can create products and there is no rate
     limit. Do not expose this version to the internet.
 servers:
   - url: http://localhost:8080
@@ -76,6 +76,8 @@ paths:
         "503": { $ref: "#/components/responses/Problem" }
     post:
       operationId: createProduct
+      security:
+        - cookieAuth: []
       summary: Create a product
       description: >
         The server assigns the id. Unknown fields (including id and in_stock)
@@ -96,6 +98,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Product" }
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "415": { $ref: "#/components/responses/Problem" }
