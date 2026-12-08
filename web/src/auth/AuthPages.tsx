@@ -52,6 +52,7 @@ export function LoginPage() {
  * @returns an amber warning, a green welcome, or nothing
  */
 function loginNotice(unconfirmed: boolean, registered?: boolean): ReactNode {
+  // <output> has the "status" role built in; it is inline, hence "block".
   if (unconfirmed) {
     return (
       <output className="block rounded-xl bg-amber-50 p-4 text-amber-800">
@@ -79,6 +80,7 @@ export function RegisterPage() {
    */
   async function register(credentials: Credentials) {
     const user = await registerUser(credentials);
+    // void: navigate may return a promise, and nothing here waits for it.
     void navigate("/login", { state: { email: user.email, registered: true } satisfies LoginState });
   }
 
@@ -123,6 +125,7 @@ interface CredentialsFormProps {
  * explain its failure, and the link under the button
  * @returns the form
  */
+// Readonly: a component must not change its props, as in Vue.
 function CredentialsForm(props: Readonly<CredentialsFormProps>) {
   const [email, setEmail] = useState(props.initialEmail ?? "");
   const [password, setPassword] = useState("");

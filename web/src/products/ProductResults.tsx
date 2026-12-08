@@ -26,7 +26,7 @@ export function ProductResults({ q, inStock }: Readonly<{ q: string; inStock: bo
       )}
 
       {/* role="list": Safari drops list semantics when the markers are styled away. */}
-      <ul role="list" /* NOSONAR */ className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul role="list" /* NOSONAR S6822: redundant role */ className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((p) => (
           // key must identify the item, not its position.
           <ProductCard key={p.id} product={p} search={search} />
