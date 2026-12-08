@@ -9,8 +9,13 @@ import "context"
 // The in-memory version below is used now; a PostgreSQL version arrives
 // in a later lesson without changing Service.
 type Repository interface {
+	// Get returns the product with the given id, or ErrNotFound.
 	Get(ctx context.Context, id string) (Product, error)
+	// Search returns one page of products selected by p, ordered by ID. The
+	// slice is never nil; a Limit below 1 is an error.
 	Search(ctx context.Context, p SearchParams) ([]Product, error)
+	// Save inserts p, or replaces the stored product with the same ID (upsert).
+	// It returns only storage or context errors.
 	Save(ctx context.Context, p Product) error
 	// ReserveStock subtracts qty from the stock and returns the updated
 	// product. Check and subtraction are ONE atomic step: that is why this is a

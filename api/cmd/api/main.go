@@ -18,6 +18,8 @@ import (
 	"github.com/ijames123456/marketplace/api/internal/postgres"
 )
 
+// main runs the server and turns a returned error into exit status 1. It
+// takes no arguments (flags are parsed in run) and returns nothing.
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -27,6 +29,10 @@ func main() {
 
 // run holds the real logic so that deferred calls (stop, cancel) execute
 // before the process exits. os.Exit in main would skip them.
+//
+// It reads its settings from the command-line flags. It returns nil after a
+// clean shutdown, or the error that stopped the server from starting or
+// shutting down gracefully.
 func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
 	store := flag.String("store", "memory", `where products live: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
@@ -91,31 +97,48 @@ func run() error {
 
 // openStore builds the Repository chosen by the -store flag. The returned
 // function releases its resources (it is a no-op for the memory store).
+//
+// kind is the flag value ("memory" or "postgres"); ctx bounds the database
+// connection attempt; logger reports which store is in use. It returns the
+// Repository, its close function, and an error for an unknown kind or a failed
+// connection.
 func openStore(ctx context.Context, kind string, logger *slog.Logger) (catalog.Repository, func(), error) {
 	switch kind {
 	case "memory":
-		logger.Warn("using the in-memory store: data is lost when the process exits")
-		return catalog.NewMemoryRepository(
-			catalog.Product{ID: "p1", Name: "Wireless Headphones", Description: "Bluetooth, noise cancelling", Price: 189000, Stock: 5},
-			catalog.Product{ID: "p2", Name: "Wired Earbuds", Description: "3.5mm jack", Price: 29000, Stock: 0},
-			catalog.Product{ID: "p3", Name: "USB-C Charger", Description: "65W fast charging", Price: 99000, Stock: 12},
-		), func() {}, nil
-
+		return openMemoryStore(logger), func() {}, nil
 	case "postgres":
-		// Explicit on purpose: silently falling back to memory when the variable
-		// is missing would hide a misconfiguration in production.
-		dsn := os.Getenv("DATABASE_URL")
-		if dsn == "" {
-			return nil, nil, errors.New("-store=postgres needs the DATABASE_URL environment variable")
-		}
-		pool, err := postgres.Open(ctx, dsn)
-		if err != nil {
-			return nil, nil, err
-		}
-		logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
-		return postgres.NewRepository(pool), pool.Close, nil
-
+		return openPostgresStore(ctx, logger)
 	default:
 		return nil, nil, fmt.Errorf("unknown -store %q (want memory or postgres)", kind)
 	}
+}
+
+// openMemoryStore returns a MemoryRepository filled with three demo products.
+// logger receives a warning, because the data is lost when the process exits.
+func openMemoryStore(logger *slog.Logger) catalog.Repository {
+	logger.Warn("using the in-memory store: data is lost when the process exits")
+	return catalog.NewMemoryRepository(
+		catalog.Product{ID: "p1", Name: "Wireless Headphones", Description: "Bluetooth, noise cancelling", Price: 189000, Stock: 5},
+		catalog.Product{ID: "p2", Name: "Wired Earbuds", Description: "3.5mm jack", Price: 29000, Stock: 0},
+		catalog.Product{ID: "p3", Name: "USB-C Charger", Description: "65W fast charging", Price: 99000, Stock: 12},
+	)
+}
+
+// openPostgresStore connects to the database named by DATABASE_URL. ctx bounds
+// the connection attempt; logger records success (never the DSN). It returns
+// the Repository and pool.Close as its close function, or an error when the
+// variable is missing or the database is unreachable.
+func openPostgresStore(ctx context.Context, logger *slog.Logger) (catalog.Repository, func(), error) {
+	// Explicit on purpose: silently falling back to memory when the variable
+	// is missing would hide a misconfiguration in production.
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		return nil, nil, errors.New("-store=postgres needs the DATABASE_URL environment variable")
+	}
+	pool, err := postgres.Open(ctx, dsn)
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
+	return postgres.NewRepository(pool), pool.Close, nil
 }

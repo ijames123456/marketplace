@@ -16,12 +16,16 @@ type Service struct {
 
 // NewService takes its dependency explicitly (constructor injection).
 // No DI container needed: this is plain Go.
+// repo is where products are stored. It returns a ready-to-use Service.
 func NewService(repo Repository) *Service {
 	return &Service{repo: repo, newID: newID}
 }
 
 // GetProduct returns one product. Errors are wrapped with %w so callers
 // can still detect ErrNotFound with errors.Is.
+//
+// id is trimmed first. It returns the product, a *ValidationError for an
+// empty id, or the wrapped Repository error.
 func (s *Service) GetProduct(ctx context.Context, id string) (Product, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -59,6 +63,11 @@ type Page struct {
 
 // SearchProducts finds products whose name or description contains Query,
 // one page at a time, ordered by ID.
+//
+// in carries the query, the in-stock filter, the cursor (After) and the page
+// size (0 = DefaultPageSize). It returns the page (Items is never nil;
+// NextAfter is "" on the last page), a *ValidationError for a query over 100
+// characters or a limit outside 1..MaxPageSize, or the wrapped Repository error.
 func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, error) {
 	var problems []FieldError
 	if utf8.RuneCountInString(in.Query) > 100 { // characters, not bytes
@@ -98,6 +107,8 @@ func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, err
 }
 
 // CreateProduct validates and stores a new product.
+// p is stored as given, including its ID. It returns a *ValidationError, the
+// wrapped Repository error, or nil.
 func (s *Service) CreateProduct(ctx context.Context, p Product) error {
 	if err := p.Validate(); err != nil {
 		return err // already a *ValidationError; no extra context needed
@@ -118,6 +129,9 @@ type NewProduct struct {
 
 // AddProduct validates the input, assigns a fresh ID and stores the product.
 // It returns the stored product so callers learn the ID.
+//
+// in is trimmed before validation. Errors are a *ValidationError, a failure to
+// generate the ID, or the wrapped Repository error; nothing is stored then.
 func (s *Service) AddProduct(ctx context.Context, in NewProduct) (Product, error) {
 	p := Product{
 		Name:        strings.TrimSpace(in.Name),

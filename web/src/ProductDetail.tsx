@@ -2,6 +2,10 @@ import { Link, useParams } from "react-router";
 import { formatSatang } from "./format";
 import { useProduct } from "./useProduct";
 
+/**
+ * The /products/:id page: a back link and the product's details.
+ * @returns the page, keyed by the :id route parameter
+ */
 export function ProductDetailPage() {
   const { id = "" } = useParams(); // Vue: useRoute().params.id
   // React Router reuses the component when only :id changes, as Vue Router does.
@@ -16,6 +20,11 @@ export function ProductDetailPage() {
   );
 }
 
+/**
+ * Loads and shows one product.
+ * @param props.id - the product ID (fixed for this component's life)
+ * @returns a loading, not-found, error or product view
+ */
 function ProductDetail({ id }: { id: string }) {
   const { state, retry } = useProduct(id);
 

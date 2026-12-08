@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+// newTestService returns a Service over a MemoryRepository seeded with p1
+// (stock 5), p2 (stock 0) and p3 (stock 12). Each call returns fresh state.
 func newTestService() *Service {
 	return NewService(NewMemoryRepository(
 		Product{ID: "p1", Name: "Wireless Headphones", Description: "Bluetooth, noise cancelling", Price: 189000, Stock: 5},
@@ -15,6 +17,8 @@ func newTestService() *Service {
 	))
 }
 
+// TestGetProduct checks found, not found (through the %w wrap) and an empty
+// id. t is the test; it returns nothing.
 func TestGetProduct(t *testing.T) {
 	svc := newTestService()
 	ctx := context.Background()
@@ -52,17 +56,22 @@ func TestGetProduct(t *testing.T) {
 	})
 }
 
+// searchProductsCase is one row of TestSearchProducts.
+type searchProductsCase struct {
+	name        string
+	in          SearchInput
+	wantIDs     []string
+	wantNextAft string
+}
+
+// TestSearchProducts checks query matching, the in-stock filter and paging.
+// t is the test; it returns nothing.
+//
 // Table-driven test: the idiomatic Go way to cover many cases.
 func TestSearchProducts(t *testing.T) {
 	svc := newTestService()
-	ctx := context.Background()
 
-	tests := []struct {
-		name        string
-		in          SearchInput
-		wantIDs     []string
-		wantNextAft string
-	}{
+	tests := []searchProductsCase{
 		{"empty query returns all", SearchInput{}, []string{"p1", "p2", "p3"}, ""},
 		{"matches name case-insensitively", SearchInput{Query: "HEADPHONES"}, []string{"p1"}, ""},
 		{"matches description", SearchInput{Query: "bluetooth"}, []string{"p1"}, ""},
@@ -76,37 +85,47 @@ func TestSearchProducts(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := svc.SearchProducts(ctx, tc.in)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got.Items == nil {
-				t.Fatal("Items is nil, want non-nil")
-			}
-			if len(got.Items) != len(tc.wantIDs) {
-				t.Fatalf("got %d products, want %d", len(got.Items), len(tc.wantIDs))
-			}
-			for i, id := range tc.wantIDs {
-				if got.Items[i].ID != id {
-					t.Errorf("Items[%d].ID = %q, want %q", i, got.Items[i].ID, id)
-				}
-			}
-			if got.NextAfter != tc.wantNextAft {
-				t.Errorf("NextAfter = %q, want %q", got.NextAfter, tc.wantNextAft)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { runSearchProductsCase(t, svc, tc) })
 	}
 }
 
+// runSearchProductsCase runs tc.in through svc.SearchProducts and checks the
+// item IDs (in order) and NextAfter. It reports failures through t.
+func runSearchProductsCase(t *testing.T, svc *Service, tc searchProductsCase) {
+	got, err := svc.SearchProducts(context.Background(), tc.in)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.Items == nil {
+		t.Fatal("Items is nil, want non-nil")
+	}
+	if len(got.Items) != len(tc.wantIDs) {
+		t.Fatalf("got %d products, want %d", len(got.Items), len(tc.wantIDs))
+	}
+	for i, id := range tc.wantIDs {
+		assertItemID(t, got.Items, i, id)
+	}
+	if got.NextAfter != tc.wantNextAft {
+		t.Errorf("NextAfter = %q, want %q", got.NextAfter, tc.wantNextAft)
+	}
+}
+
+// assertItemID reports an error through t unless items[i].ID equals want.
+// The caller must make sure i is in range.
+func assertItemID(t *testing.T, items []Product, i int, want string) {
+	t.Helper()
+	if items[i].ID != want {
+		t.Errorf("Items[%d].ID = %q, want %q", i, items[i].ID, want)
+	}
+}
+
+// TestSearchProductsRejectsBadLimit checks that limits outside 1..MaxPageSize
+// are a ValidationError on "limit" and that MaxPageSize itself is accepted.
+// t is the test; it returns nothing.
 func TestSearchProductsRejectsBadLimit(t *testing.T) {
 	svc := newTestService()
 	for _, limit := range []int{-1, MaxPageSize + 1} {
-		_, err := svc.SearchProducts(context.Background(), SearchInput{Limit: limit})
-		var ve *ValidationError
-		if !errors.As(err, &ve) || ve.Fields[0].Field != "limit" {
-			t.Errorf("limit %d: err = %v, want a ValidationError on \"limit\"", limit, err)
-		}
+		assertLimitRejected(t, svc, limit)
 	}
 	// The boundary itself is fine.
 	if _, err := svc.SearchProducts(context.Background(), SearchInput{Limit: MaxPageSize}); err != nil {
@@ -114,6 +133,19 @@ func TestSearchProductsRejectsBadLimit(t *testing.T) {
 	}
 }
 
+// assertLimitRejected reports an error through t unless searching svc with
+// limit fails with a *ValidationError whose first field is "limit".
+func assertLimitRejected(t *testing.T, svc *Service, limit int) {
+	t.Helper()
+	_, err := svc.SearchProducts(context.Background(), SearchInput{Limit: limit})
+	var ve *ValidationError
+	if !errors.As(err, &ve) || ve.Fields[0].Field != "limit" {
+		t.Errorf("limit %d: err = %v, want a ValidationError on \"limit\"", limit, err)
+	}
+}
+
+// TestCreateProductValidation checks that a product breaking three rules
+// returns one *ValidationError with three fields. t is the test.
 func TestCreateProductValidation(t *testing.T) {
 	svc := newTestService()
 	err := svc.CreateProduct(context.Background(), Product{ID: "bad", Name: " ", Price: 0, Stock: -1})
@@ -127,6 +159,8 @@ func TestCreateProductValidation(t *testing.T) {
 	}
 }
 
+// TestAddProductAssignsIDAndTrims checks that AddProduct trims text, uses
+// the ID from s.newID and stores what it returns. t is the test.
 func TestAddProductAssignsIDAndTrims(t *testing.T) {
 	repo := NewMemoryRepository()
 	svc := NewService(repo)
@@ -146,6 +180,8 @@ func TestAddProductAssignsIDAndTrims(t *testing.T) {
 	}
 }
 
+// TestAddProductInvalidStoresNothing checks that invalid input returns a
+// *ValidationError and leaves the repository empty. t is the test.
 func TestAddProductInvalidStoresNothing(t *testing.T) {
 	repo := NewMemoryRepository()
 	svc := NewService(repo)
@@ -159,10 +195,14 @@ func TestAddProductInvalidStoresNothing(t *testing.T) {
 	}
 }
 
+// TestSearchQueryLengthCountsCharacters checks the 100-character query limit
+// with Thai text. t is the test; it returns nothing.
+//
 // The limit is documented in CHARACTERS. A Thai query of 60 characters is 180
 // bytes and must still be accepted; 101 Thai characters must not.
 func TestSearchQueryLengthCountsCharacters(t *testing.T) {
 	svc := newTestService()
+	// thai returns n Thai characters (3 bytes each in UTF-8).
 	thai := func(n int) string { return strings.Repeat("ก", n) }
 
 	if _, err := svc.SearchProducts(context.Background(), SearchInput{Query: thai(60)}); err != nil {

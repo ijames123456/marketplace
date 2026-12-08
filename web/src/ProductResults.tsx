@@ -2,6 +2,12 @@ import { Link } from "react-router";
 import { formatSatang } from "./format";
 import { useProducts } from "./useProducts";
 
+/**
+ * Shows one search's results, with loading, error and "load more" states.
+ * @param props.q - the search text (fixed for this component's life)
+ * @param props.inStock - whether only products in stock are listed
+ * @returns the results section
+ */
 export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) {
   const { items, status, error, hasMore, loadMore, retry } = useProducts(q, inStock);
 

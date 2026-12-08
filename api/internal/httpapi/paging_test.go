@@ -2,16 +2,20 @@ package httpapi
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 )
 
+// listBody is the JSON body of GET /products as these tests decode it.
 type listBody struct {
 	Items      []productDTO `json:"items"`
 	NextCursor *string      `json:"next_cursor"`
 }
 
+// TestListPagination walks two pages and checks the opaque cursor and the
+// null next_cursor on the last page. t is the test; it returns nothing.
 func TestListPagination(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
 
@@ -43,6 +47,8 @@ func TestListPagination(t *testing.T) {
 	}
 }
 
+// TestListPaginationWithFilter checks that in_stock is applied before the
+// limit across pages. t is the test; it returns nothing.
 func TestListPaginationWithFilter(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
 	p1 := decode[listBody](t, get(h, "/products?in_stock=true&limit=1"))
@@ -56,14 +62,19 @@ func TestListPaginationWithFilter(t *testing.T) {
 	}
 }
 
+// pagingInputCase is one row of TestListPaginationBadInput.
+type pagingInputCase struct {
+	name      string
+	target    string
+	want      int
+	wantField string
+}
+
+// TestListPaginationBadInput checks the status (and the field named in a 422)
+// for bad limit and cursor values. t is the test; it returns nothing.
 func TestListPaginationBadInput(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
-	tests := []struct {
-		name      string
-		target    string
-		want      int
-		wantField string
-	}{
+	tests := []pagingInputCase{
 		{"limit not a number", "/products?limit=abc", 400, ""},
 		{"limit zero", "/products?limit=0", 422, "limit"},
 		{"limit negative", "/products?limit=-5", 422, "limit"},
@@ -73,26 +84,46 @@ func TestListPaginationBadInput(t *testing.T) {
 		{"cursor decodes to nothing", "/products?cursor=", 200, ""}, // empty = first page
 	}
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := get(h, tc.target)
-			if rec.Code != tc.want {
-				t.Fatalf("status = %d, want %d; body: %s", rec.Code, tc.want, rec.Body)
-			}
-			if tc.wantField != "" {
-				p := decode[problem](t, rec)
-				if len(p.Errors) == 0 || p.Errors[0].Field != tc.wantField {
-					t.Errorf("errors = %+v, want field %q", p.Errors, tc.wantField)
-				}
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { runPagingInputCase(t, h, tc) })
 	}
 }
 
+// runPagingInputCase GETs tc.target from h and checks the status and, when
+// tc.wantField is set, the first field of the problem. It reports through t.
+func runPagingInputCase(t *testing.T, h http.Handler, tc pagingInputCase) {
+	rec := get(h, tc.target)
+	if rec.Code != tc.want {
+		t.Fatalf("status = %d, want %d; body: %s", rec.Code, tc.want, rec.Body)
+	}
+	if tc.wantField != "" {
+		assertFirstErrorField(t, rec, tc.wantField)
+	}
+}
+
+// assertFirstErrorField decodes rec as a problem and reports, through t, a
+// missing errors list or a first field other than want.
+func assertFirstErrorField(t *testing.T, rec *httptest.ResponseRecorder, want string) {
+	t.Helper()
+	p := decode[problem](t, rec)
+	if len(p.Errors) == 0 || p.Errors[0].Field != want {
+		t.Errorf("errors = %+v, want field %q", p.Errors, want)
+	}
+}
+
+// TestCursorRoundTrip checks that decodeCursor(encodeCursor(id)) == id for
+// short, real and Thai IDs. t is the test; it returns nothing.
 func TestCursorRoundTrip(t *testing.T) {
 	for _, id := range []string{"p1", "p_5bdaf80c6c1b4c677871ef3790c63122", "ก-ไทย"} {
-		got, err := decodeCursor(encodeCursor(id))
-		if err != nil || got != id {
-			t.Errorf("round trip of %q = %q, %v", id, got, err)
-		}
+		assertCursorRoundTrip(t, id)
+	}
+}
+
+// assertCursorRoundTrip reports, through t, an id that does not survive
+// encodeCursor followed by decodeCursor.
+func assertCursorRoundTrip(t *testing.T, id string) {
+	t.Helper()
+	got, err := decodeCursor(encodeCursor(id))
+	if err != nil || got != id {
+		t.Errorf("round trip of %q = %q, %v", id, got, err)
 	}
 }

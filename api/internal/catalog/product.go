@@ -32,11 +32,13 @@ type Product struct {
 
 // InStock reports whether at least one unit is available.
 // It has a value receiver because it only reads the product.
+// It takes no arguments and returns true when Stock > 0.
 func (p Product) InStock() bool {
 	return p.Stock > 0
 }
 
 // Validate checks the business rules for a product.
+// It takes no arguments (the receiver is the product to check).
 // It returns a *ValidationError listing every broken rule, or nil.
 func (p Product) Validate() error {
 	var problems []FieldError

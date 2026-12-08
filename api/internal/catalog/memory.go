@@ -19,6 +19,7 @@ type MemoryRepository struct {
 var _ Repository = (*MemoryRepository)(nil)
 
 // NewMemoryRepository returns a repository pre-filled with the given products.
+// seed may be empty; a later product with the same ID replaces an earlier one.
 func NewMemoryRepository(seed ...Product) *MemoryRepository {
 	r := &MemoryRepository{products: make(map[string]Product, len(seed))}
 	for _, p := range seed {
@@ -27,6 +28,8 @@ func NewMemoryRepository(seed ...Product) *MemoryRepository {
 	return r
 }
 
+// Get returns the product with the given id, ErrNotFound when there is none,
+// or ctx's error when ctx has already finished.
 func (r *MemoryRepository) Get(ctx context.Context, id string) (Product, error) {
 	if err := ctx.Err(); err != nil { // context is cooperative: we must look at it ourselves
 		return Product{}, err
@@ -40,6 +43,9 @@ func (r *MemoryRepository) Get(ctx context.Context, id string) (Product, error) 
 	return p, nil
 }
 
+// Search returns the products selected by params, ordered by ID and at most
+// params.Limit of them. The slice is never nil. It returns an error when
+// params.Limit is below 1 or ctx has already finished.
 func (r *MemoryRepository) Search(ctx context.Context, params SearchParams) ([]Product, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -52,17 +58,7 @@ func (r *MemoryRepository) Search(ctx context.Context, params SearchParams) ([]P
 	q := strings.ToLower(strings.TrimSpace(params.Query))
 	result := []Product{} // empty slice, not nil: encodes as [] in JSON later
 	for _, p := range r.products {
-		if p.ID <= params.AfterID { // string order = the same order we sort by below
-			continue
-		}
-		if params.InStockOnly && !p.InStock() {
-			continue
-		}
-		if q == "" ||
-			strings.Contains(strings.ToLower(p.Name), q) ||
-			strings.Contains(strings.ToLower(p.Description), q) {
-			result = append(result, p)
-		}
+		result = appendIfMatch(result, p, params, q)
 	}
 	// Map iteration order is random in Go; sort for stable output and tests.
 	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
@@ -72,6 +68,26 @@ func (r *MemoryRepository) Search(ctx context.Context, params SearchParams) ([]P
 	return result, nil
 }
 
+// appendIfMatch returns result with p appended when p passes every filter of
+// params, and result unchanged otherwise. q is params.Query already trimmed
+// and lower-cased, so the work is not repeated for every product.
+func appendIfMatch(result []Product, p Product, params SearchParams, q string) []Product {
+	if p.ID <= params.AfterID { // string order = the same order we sort by below
+		return result
+	}
+	if params.InStockOnly && !p.InStock() {
+		return result
+	}
+	if q == "" ||
+		strings.Contains(strings.ToLower(p.Name), q) ||
+		strings.Contains(strings.ToLower(p.Description), q) {
+		return append(result, p)
+	}
+	return result
+}
+
+// Save stores p, replacing any product with the same ID (upsert). It returns
+// ctx's error when ctx has already finished, otherwise nil.
 func (r *MemoryRepository) Save(ctx context.Context, p Product) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -82,6 +98,9 @@ func (r *MemoryRepository) Save(ctx context.Context, p Product) error {
 	return nil
 }
 
+// ReserveStock subtracts qty from the stock of product id and returns the
+// updated product. It returns an error for qty < 1, ErrNotFound,
+// ErrInsufficientStock or ctx's error, and then changes nothing.
 func (r *MemoryRepository) ReserveStock(ctx context.Context, id string, qty int) (Product, error) {
 	if err := ctx.Err(); err != nil {
 		return Product{}, err
@@ -105,6 +124,9 @@ func (r *MemoryRepository) ReserveStock(ctx context.Context, id string, qty int)
 	return p, nil
 }
 
+// ReserveMany reserves every item or none of them. It returns an error for a
+// qty below 1, ErrNotFound, ErrInsufficientStock or ctx's error, and then no
+// stock has changed; nil means every item was reserved.
 func (r *MemoryRepository) ReserveMany(ctx context.Context, items []Reservation) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -115,24 +137,40 @@ func (r *MemoryRepository) ReserveMany(ctx context.Context, items []Reservation)
 	// A map has no rollback, so build the changes on the side and write them
 	// back only after every item has passed.
 	changed := map[string]Product{}
-	for _, it := range items {
-		if it.Qty < 1 {
-			return fmt.Errorf("reserve many: qty must be at least 1, got %d", it.Qty)
-		}
-		p, ok := changed[it.ID] // the same product may appear twice
-		if !ok {
-			if p, ok = r.products[it.ID]; !ok {
-				return ErrNotFound
-			}
-		}
-		if p.Stock < it.Qty {
-			return ErrInsufficientStock
-		}
-		p.Stock -= it.Qty
-		changed[it.ID] = p
+	// The error check sits in the loop condition, so the first failing item
+	// stops the loop without an if nested inside it.
+	var err error
+	for i := 0; err == nil && i < len(items); i++ {
+		err = r.reserveInto(changed, items[i])
+	}
+	if err != nil {
+		return err
 	}
 	for id, p := range changed {
 		r.products[id] = p
 	}
+	return nil
+}
+
+// reserveInto subtracts it.Qty from the product in changed (or, the first time
+// the product is seen, from a copy of the stored one) and records the result
+// in changed. It never touches r.products. The caller must hold r.mu.
+// It returns an error for a qty below 1, ErrNotFound or ErrInsufficientStock.
+func (r *MemoryRepository) reserveInto(changed map[string]Product, it Reservation) error {
+	if it.Qty < 1 {
+		return fmt.Errorf("reserve many: qty must be at least 1, got %d", it.Qty)
+	}
+	p, ok := changed[it.ID] // the same product may appear twice
+	if !ok {
+		p, ok = r.products[it.ID]
+	}
+	if !ok {
+		return ErrNotFound
+	}
+	if p.Stock < it.Qty {
+		return ErrInsufficientStock
+	}
+	p.Stock -= it.Qty
+	changed[it.ID] = p
 	return nil
 }

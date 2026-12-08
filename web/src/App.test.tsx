@@ -4,18 +4,40 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
+/**
+ * Builds an API product for a test reply.
+ * @param id - the product ID
+ * @param name - the product name
+ * @returns a product in stock with a fixed price
+ */
 const product = (id: string, name: string) => ({
   id, name, description: "", price_satang: 189000, stock: 1, in_stock: true,
 });
+/**
+ * Builds a fake fetch response.
+ * @param body - the value sent as the JSON body
+ * @param status - the HTTP status; 200 by default
+ * @returns a Response
+ */
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
+/**
+ * Replaces the global fetch with a mock for the current test.
+ * @param handler - builds the response from the request's query parameters
+ * @returns the mock, so a test can inspect the URLs that were requested
+ */
 function stubFetch(handler: (params: URLSearchParams) => Response) {
   const mock = vi.fn(async (url: string) => handler(new URL(url, "http://x").searchParams));
   vi.stubGlobal("fetch", mock);
   return mock;
 }
 
-// MemoryRouter keeps the URL in memory, so each test picks its own start page.
+/**
+ * Renders App inside StrictMode and a MemoryRouter.
+ * MemoryRouter keeps the URL in memory, so each test picks its own start page.
+ * @param path - the URL to start at; "/" by default
+ * @returns the render result of Testing Library
+ */
 const renderApp = (path = "/") =>
   render(
     <StrictMode>

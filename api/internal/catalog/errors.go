@@ -21,7 +21,8 @@ type ValidationError struct {
 	Fields []FieldError
 }
 
-// Error makes *ValidationError satisfy the built-in error interface.
+// Error makes *ValidationError satisfy the built-in error interface. It takes
+// no arguments and returns every field problem joined into one message.
 func (e *ValidationError) Error() string {
 	parts := make([]string, len(e.Fields))
 	for i, f := range e.Fields {
