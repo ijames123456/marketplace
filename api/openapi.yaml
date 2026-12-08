@@ -8,7 +8,7 @@ info:
   description: >
     Product catalog. All prices are integers in satang (1 baht = 100 satang).
     Every error response is RFC 9457 Problem Details (application/problem+json).
-    Login uses a session cookie. Unsafe requests (such as POST and DELETE) that a
+    Login uses a session cookie. Unsafe requests (such as POST, PUT and DELETE) that a
     browser sends from another origin are rejected with 403.
     WARNING: any registered user can create products and there is no rate
     limit. Do not expose this version to the internet.
@@ -208,6 +208,62 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /cart:
+    get:
+      operationId: getCart
+      summary: The logged-in user's cart
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { $ref: "#/components/responses/Cart" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /cart/items/{product_id}:
+    parameters:
+      - name: product_id
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: setCartItem
+      summary: Set how many of one product the cart holds
+      description: >
+        Replaces the quantity (it does not add to it), so sending the same
+        request again is safe. The stock check is advisory: a cart reserves
+        nothing. A cart holds at most 20 products. The 409 detail is
+        "not enough stock" or "cart is full".
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetQuantityRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Cart" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: removeCartItem
+      summary: Take one product out of the cart
+      description: Succeeds also when the product is not in the cart.
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { $ref: "#/components/responses/Cart" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     cookieAuth:
@@ -255,6 +311,30 @@ components:
         description: { type: string, maxLength: 2000 }
         price_satang: { type: integer, format: int64, exclusiveMinimum: 0, maximum: 100000000 }
         stock: { type: integer, minimum: 0, default: 0 }
+    Cart:
+      type: object
+      additionalProperties: false
+      required: [items, total_satang]
+      properties:
+        items:
+          type: array
+          description: In the order the products were first added.
+          items: { $ref: "#/components/schemas/CartLine" }
+        total_satang: { type: integer, format: int64 }
+    CartLine:
+      type: object
+      additionalProperties: false
+      required: [product, quantity, subtotal_satang]
+      properties:
+        product: { $ref: "#/components/schemas/Product" }
+        quantity: { type: integer, minimum: 1, maximum: 99 }
+        subtotal_satang: { type: integer, format: int64, description: "Current price x quantity." }
+    SetQuantityRequest:
+      type: object
+      additionalProperties: false
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 1, maximum: 99 }
     Problem:
       type: object
       required: [type, title, status]
@@ -273,6 +353,11 @@ components:
               field: { type: string }
               message: { type: string }
   responses:
+    Cart:
+      description: The whole cart.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Cart" }
     Problem:
       description: Error (RFC 9457 Problem Details).
       content:

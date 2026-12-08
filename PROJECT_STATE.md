@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 12 หน้า Login ใน React
+> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 13 ตะกร้าสินค้า
 
 ## Current
 - Week: 3
 - Phase: Frontend (Auth)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -31,6 +31,10 @@
 | 2026-12-08 | ปัก golang.org/x/crypto v0.55.0 | บทนี้ไม่เปลี่ยน go directive (ใหม่กว่านี้ต้อง 1.26); GO-2026-6354/6355 อยู่ใน x/crypto/ssh ซึ่งไม่ได้ใช้ | ทำแล้ว |
 | 2026-12-08 | เว็บเก็บสถานะ login ใน React Context จาก GET /me; ไม่เขียน Web Storage; หลัง login เรียก /me ยืนยันว่า cookie ถูกเก็บ | token อยู่ใน cookie HttpOnly ที่เดียว | รออนุมัติ |
 | 2026-12-08 | Vite proxy ไม่ตั้ง `changeOrigin` | ให้ `Host` ตรงกับ `Origin` สำหรับเบราว์เซอร์ที่ไม่ส่ง `Sec-Fetch-Site` | ทำแล้ว |
+| 2026-12-08 | บทที่ 13 ทำ API และ web ในบทเดียว | ผู้เรียนเลือก | อนุมัติ 2026-12-08 |
+| 2026-12-08 | Cart: หนึ่งตะกร้าต่อผู้ใช้ (ไม่มี cart_id); `PUT` ตั้งจำนวน 1–99; `PUT`/`DELETE` ตอบ 200 พร้อมตะกร้าทั้งใบ | ส่งซ้ำได้โดยไม่ต้องมี Idempotency-Key | รออนุมัติ |
+| 2026-12-08 | Cart ไม่จองสต็อกและไม่เก็บราคา; FK เป็น ON DELETE CASCADE | ตัดสต็อกจริงตอน checkout | รออนุมัติ |
+| 2026-12-08 | `internal/cart` ใช้ error ของ `catalog`; อ่านสินค้าทีละรายการ (N+1) | ไม่ต้องเปลี่ยน interface ของ catalog | รออนุมัติ |
 | 2026-12-01 | Payment = Sandbox ของ Provider จริง | ห้ามเงินจริง | อนุมัติ (v2 prompts) |
 | 2026-12-01 | Vue ใช้เปรียบเทียบเท่านั้น | ผู้เรียนรู้ Vue แล้ว | รออนุมัติ |
 | — | LLM Provider | — | **ต้องเลือก** |
@@ -93,8 +97,10 @@
 - [x] จัดระเบียบ web/ (ไม่เปลี่ยนพฤติกรรม): เพิ่ม Prettier + ขั้น format:check ใน CI; แยก ProductListPage.tsx, StockBadge.tsx, errorMessage.ts, routerState.ts; เปลี่ยนชื่อ auth.tsx → AuthProvider.tsx, ProductDetail.tsx → ProductDetailPage.tsx — format:check, lint, test 61 กรณี (ชื่อเท่าเดิม), build ผ่านบนเครื่อง; ไม่ได้ลองในเบราว์เซอร์; รันผ่านบน GitHub Actions ใน PR #12
 - [x] แยก web/src เป็น folder api/, products/, auth/, shared/ (ไม่เปลี่ยนพฤติกรรม) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง; ไม่ได้ลองในเบราว์เซอร์
 - [x] ย้าย test ของ web ไป web/tests/ (ตามคำขอผู้เรียน) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง
+- [x] บทที่ 13 ตะกร้าสินค้า (lessons/w3-13-cart.md): internal/cart + carttest, migration 0003, GET /cart, PUT/DELETE /cart/items/{id}, หน้า /cart และปุ่มในหน้าสินค้า — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), npm format:check/lint/test 71 กรณี/build, curl, Chrome 158 + Edge 158 (headless, memory store) ผ่าน; ยังไม่ได้ review โค้ด, ยังไม่ได้ตรวจ Firefox, Safari, เบราว์เซอร์กับ PostgreSQL store
 
 ## In Progress
+- [x] Exercise บทที่ 13 (จำกัด 20 รายการในตะกร้าแม้ส่งพร้อมกัน) — Claude ใส่ใน api/ และ web/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker), npm format:check/lint/test 72 กรณี/build ผ่าน; ถอด lock แล้ว test ล้ม; ไม่ได้ลองในเบราว์เซอร์
 - [x] Swagger UI ที่ `/docs` (flag `-docs`, checkpoint W2) — gofmt, vet, lint, test ผ่าน; Edge headless: CSS โหลดผ่าน SRI, endpoint ครบ, Try it out ของ GET /healthz ได้ 200 (login ผ่าน UI ยังไม่ได้ลอง); `-race` และ integration test ไม่ได้รัน
 - [x] Exercise บทที่ 12 (กลับไปหน้าเดิมหลัง login) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm lint, test 61 กรณีและ build ผ่าน; Chrome และ Edge กลับหน้าเดิมได้; ไปทางหน้าสมัครแล้วไม่จำหน้าเดิม
 - [x] Exercise บทที่ 11 (POST /products ต้อง login) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) และ curl กับ memory store ผ่าน
@@ -106,6 +112,7 @@
 - [x] Exercise บทที่ 1, 2, 4, 5 — Claude ใส่ใน api/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 ## Next
+1. บทที่ 14 Idempotency-Key กับ POST /products (ต้องคิดขอบเขตของ key: ผู้ใช้ + key)
 2. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
 
 ## Open Questions
@@ -115,6 +122,11 @@
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
+- ตะกร้าไม่จองสต็อกและไม่เก็บราคา — checkout ต้องตรวจซ้ำ
+- GET /cart เป็น N+1 และไม่ใช่ snapshot; สินค้าที่ถูกลบระหว่างตรวจกับบันทึก ตอบ 404 เฉพาะ PostgreSQL
+- ตะกร้าไม่ sync ข้ามแท็บ
+- บทที่ 13 ประมาณ 7 ชม. เกินงบ Cart ของ W3 (เหลือ 3 ชม.) จึงกิน Buffer
+- ต้องรัน `scripts/migrate.sh` (migration 0003) กับฐานข้อมูล dev เดิมก่อนใช้ `-store postgres`
 - เครื่องผู้เรียน (Windows) ไม่มี gcc → `go test -race` และ `scripts/verify.sh` ล้มที่ขั้น -race; รันในคอนเทนเนอร์ golang:1.26 แทน หรือติดตั้ง gcc
 - พอร์ต 5432 บนเครื่องผู้เรียนถูก testpro-poc-db-1 ใช้ → รันด้วย `DB_PORT=5433 docker compose up -d db` และใช้ 5433 ใน DATABASE_URL
 - ยังไม่ยืนยันว่า error ของ pgx ไม่เปิดเผยรหัสผ่านใน DSN
@@ -167,6 +179,9 @@
 | lessons/w3-10-atomic-stock.md | บทที่ 10 |
 | lessons/w3-11-session-login.md | บทที่ 11 |
 | lessons/w3-12-react-login.md | บทที่ 12 |
+| lessons/w3-13-cart.md | บทที่ 13 |
+| api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |
+| web/src/cart/ | หน้าตะกร้า, ปุ่มใส่ตะกร้า, useCart |
 | web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |
 | web/tests/ | test ของ web (โครง folder ตาม web/src) และ test-utils.tsx |
 | api/internal/auth/ | user, รหัสผ่าน, session; authtest = contract suite |

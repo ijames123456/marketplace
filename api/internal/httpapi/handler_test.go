@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
@@ -36,6 +37,11 @@ func newHandler(repo catalog.Repository, timeout time.Duration) (http.Handler, *
 
 // newHandlerWith is newHandler with the user storage chosen by the caller.
 func newHandlerWith(repo catalog.Repository, users auth.Repository, timeout time.Duration) (http.Handler, *bytes.Buffer) {
+	return newHandlerWithCarts(repo, users, cart.NewMemoryRepository(), timeout)
+}
+
+// newHandlerWithCarts is newHandlerWith with the cart storage chosen too.
+func newHandlerWithCarts(repo catalog.Repository, users auth.Repository, carts cart.Repository, timeout time.Duration) (http.Handler, *bytes.Buffer) {
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	// The cheapest cost argon2 allows here: the real one is slow under -race.
@@ -43,7 +49,8 @@ func newHandlerWith(repo catalog.Repository, users auth.Repository, timeout time
 	if err != nil {
 		panic(err) // only when the system has no randomness
 	}
-	return NewHandler(catalog.NewService(repo), authSvc, logger, timeout), logs
+	svc := catalog.NewService(repo)
+	return NewHandler(svc, authSvc, cart.NewService(carts, svc), logger, timeout), logs
 }
 
 // get sends GET target to h and returns the recorded response.

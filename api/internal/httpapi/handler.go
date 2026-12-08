@@ -1,5 +1,5 @@
 // Package httpapi is the REST adapter: it translates HTTP into calls on
-// catalog.Service and auth.Service and translates the results (and errors) back into HTTP.
+// catalog.Service, auth.Service and cart.Service and translates the results (and errors) back into HTTP.
 // It contains no business rules.
 package httpapi
 
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
@@ -23,15 +24,16 @@ import (
 type handler struct {
 	svc    *catalog.Service
 	auth   *auth.Service
+	cart   *cart.Service
 	logger *slog.Logger
 }
 
 // NewHandler builds the routes and wraps them in middleware.
-// svc and authSvc run the use cases, logger receives access and error logs, and
+// svc, authSvc and cartSvc run the use cases, logger receives access and error logs, and
 // requestTimeout is the deadline given to every request, and opts add optional
 // routes. It returns the complete http.Handler.
-func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger, requestTimeout time.Duration, opts ...Option) http.Handler {
-	h := &handler{svc: svc, auth: authSvc, logger: logger}
+func NewHandler(svc *catalog.Service, authSvc *auth.Service, cartSvc *cart.Service, logger *slog.Logger, requestTimeout time.Duration, opts ...Option) http.Handler {
+	h := &handler{svc: svc, auth: authSvc, cart: cartSvc, logger: logger}
 
 	// Go 1.22+ ServeMux understands methods and {wildcards} in patterns.
 	mux := http.NewServeMux()
@@ -43,6 +45,9 @@ func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger
 	mux.HandleFunc("POST /sessions", h.login)
 	mux.HandleFunc("DELETE /sessions/current", h.logout)
 	mux.HandleFunc("GET /me", h.requireUser(h.me))
+	mux.HandleFunc("GET /cart", h.requireUser(h.viewCart))
+	mux.HandleFunc("PUT /cart/items/{product_id}", h.requireUser(h.setCartItem))
+	mux.HandleFunc("DELETE /cart/items/{product_id}", h.requireUser(h.removeCartItem))
 	for _, opt := range opts {
 		opt(mux)
 	}
@@ -259,6 +264,13 @@ func (h *handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 
 	case errors.Is(err, catalog.ErrNotFound):
 		writeProblem(w, r, http.StatusNotFound, "product not found", nil)
+
+	case errors.Is(err, catalog.ErrInsufficientStock):
+		// The web UI matches this text: 409 can mean more than one thing.
+		writeProblem(w, r, http.StatusConflict, "not enough stock", nil)
+
+	case errors.Is(err, cart.ErrCartFull):
+		writeProblem(w, r, http.StatusConflict, "cart is full", nil)
 
 	case errors.Is(err, context.DeadlineExceeded):
 		h.logger.LogAttrs(r.Context(), slog.LevelWarn, "request timed out",

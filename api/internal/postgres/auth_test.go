@@ -15,7 +15,7 @@ import (
 func newTestAuthRepo(t *testing.T) *AuthRepository {
 	t.Helper()
 	pool := newTestPool(t)
-	truncate(t, pool, "TRUNCATE sessions, users")
+	truncate(t, pool, "TRUNCATE cart_items, sessions, users")
 	return NewAuthRepository(pool)
 }
 

@@ -64,7 +64,7 @@ func truncate(t *testing.T, pool *pgxpool.Pool, sql string) {
 func newTestRepo(t *testing.T) *Repository {
 	t.Helper()
 	pool := newTestPool(t)
-	truncate(t, pool, "TRUNCATE products")
+	truncate(t, pool, "TRUNCATE cart_items, products")
 	return NewRepository(pool)
 }
 

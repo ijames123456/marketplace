@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/pb33f/libopenapi"
 	validator "github.com/pb33f/libopenapi-validator"
@@ -102,6 +103,17 @@ func (s stubAuthRepo) UserBySession(ctx context.Context, _ []byte, _ time.Time) 
 // DeleteSession returns the error from s.fail(ctx).
 func (s stubAuthRepo) DeleteSession(ctx context.Context, _ []byte) error { return s.fail(ctx) }
 
+// stubCartRepo is stubRepo for carts.
+type stubCartRepo struct {
+	cart.Repository
+	fail func(context.Context) error
+}
+
+// Items returns the error from s.fail(ctx).
+func (s stubCartRepo) Items(ctx context.Context, _ string) ([]cart.Item, error) {
+	return nil, s.fail(ctx)
+}
+
 // failDown returns the error of storage that is down.
 func failDown(context.Context) error { return errors.New("down") }
 
@@ -144,10 +156,17 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	authDown, _ := newHandlerWith(seededRepo(), stubAuthRepo{fail: failDown}, time.Second)
 	authHang, _ := newHandlerWith(seededRepo(), stubAuthRepo{fail: failHang}, 10*time.Millisecond)
 
+	// A broken or slow cart store behind working users and products. Only Items
+	// is stubbed: the writes below fail earlier, on the catalog or auth store.
+	cartDownBase, _ := newHandlerWithCarts(seededRepo(), auth.NewMemoryRepository(), stubCartRepo{fail: failDown}, time.Second)
+	cartHangBase, _ := newHandlerWithCarts(seededRepo(), auth.NewMemoryRepository(), stubCartRepo{fail: failHang}, 100*time.Millisecond)
+	const one = `{"quantity":1}`
+
 	// Made before the table: the rows below need a user that already exists.
 	cookie := loginCookie(t, ok)
 	creator := withCookie(ok, cookie)
 	downCreator, hangCreator := loggedIn(t, down), loggedIn(t, hang)
+	cartDown, cartHang := loggedIn(t, cartDownBase), loggedIn(t, cartHangBase)
 	anyCookie := &http.Cookie{Name: sessionCookie, Value: "x"}
 	const newUser = `{"email":"new@example.com","password":"correct horse battery staple"}`
 	const wrong = `{"email":"somchai@example.com","password":"wrong password entirely"}`
@@ -162,6 +181,7 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	for _, p := range []string{
 		"GET /healthz", "GET /products", "POST /products", "GET /products/{id}",
 		"POST /users", "POST /sessions", "DELETE /sessions/current", "GET /me",
+		"GET /cart", "PUT /cart/items/{product_id}", "DELETE /cart/items/{product_id}",
 	} {
 		routes.Handle(p, http.NotFoundHandler())
 	}
@@ -213,6 +233,27 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		contractCase{name: "me without cookie", handler: ok, method: "GET", target: "/me", want: 401},
 		contractCase{name: "me broken storage", handler: authDown, method: "GET", target: "/me", cookie: anyCookie, want: 500},
 		contractCase{name: "me too slow", handler: authHang, method: "GET", target: "/me", cookie: anyCookie, want: 503},
+
+		contractCase{name: "cart set", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: one, cookie: cookie, want: 200},
+		contractCase{name: "cart view", handler: ok, method: "GET", target: "/cart", cookie: cookie, want: 200},
+		contractCase{name: "cart without cookie", handler: ok, method: "GET", target: "/cart", want: 401},
+		contractCase{name: "cart broken storage", handler: cartDown, method: "GET", target: "/cart", want: 500},
+		contractCase{name: "cart too slow", handler: cartHang, method: "GET", target: "/cart", want: 503},
+		contractCase{name: "cart set malformed", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: `{`, cookie: cookie, want: 400},
+		contractCase{name: "cart set without cookie", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: one, want: 401},
+		contractCase{name: "cart set cross-site", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: one, cookie: cookie, fetchSite: "cross-site", want: 403},
+		contractCase{name: "cart set unknown product", handler: ok, method: "PUT", target: "/cart/items/nope", contentType: jsonType, body: one, cookie: cookie, want: 404},
+		contractCase{name: "cart set over stock", handler: ok, method: "PUT", target: "/cart/items/p2", contentType: jsonType, body: one, cookie: cookie, want: 409},
+		contractCase{name: "cart set too large", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: huge, cookie: cookie, want: 413},
+		contractCase{name: "cart set wrong type", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: "text/plain", body: `x`, cookie: cookie, want: 415},
+		contractCase{name: "cart set invalid", handler: ok, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: `{"quantity":0}`, cookie: cookie, want: 422},
+		contractCase{name: "cart set broken storage", handler: downCreator, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: one, want: 500},
+		contractCase{name: "cart set too slow", handler: hangCreator, method: "PUT", target: "/cart/items/p1", contentType: jsonType, body: one, want: 503},
+		contractCase{name: "cart remove", handler: ok, method: "DELETE", target: "/cart/items/p1", cookie: cookie, want: 200},
+		contractCase{name: "cart remove without cookie", handler: ok, method: "DELETE", target: "/cart/items/p1", want: 401},
+		contractCase{name: "cart remove cross-site", handler: ok, method: "DELETE", target: "/cart/items/p1", cookie: cookie, fetchSite: "cross-site", want: 403},
+		contractCase{name: "cart remove broken storage", handler: authDown, method: "DELETE", target: "/cart/items/p1", cookie: anyCookie, want: 500},
+		contractCase{name: "cart remove too slow", handler: authHang, method: "DELETE", target: "/cart/items/p1", cookie: anyCookie, want: 503},
 
 		// Last: it ends the session that "me" uses.
 		contractCase{name: "logout cross-site", handler: ok, method: "DELETE", target: "/sessions/current", cookie: cookie, fetchSite: "cross-site", want: 403},

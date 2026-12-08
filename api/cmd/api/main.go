@@ -15,6 +15,7 @@ import (
 
 	apispec "github.com/ijames123456/marketplace/api"
 	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/httpapi"
 	"github.com/ijames123456/marketplace/api/internal/postgres"
@@ -66,6 +67,8 @@ func run() error {
 		return err
 	}
 
+	cartSvc := cart.NewService(data.carts, svc) // reads products through the catalog Service
+
 	var opts []httpapi.Option
 	if *docs {
 		opts = append(opts, httpapi.WithDocs(apispec.OpenAPI))
@@ -73,7 +76,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:    *addr,
-		Handler: httpapi.NewHandler(svc, authSvc, logger, 5*time.Second, opts...),
+		Handler: httpapi.NewHandler(svc, authSvc, cartSvc, logger, 5*time.Second, opts...),
 		// The zero value of http.Server has NO timeouts: one slow or malicious
 		// client could hold a connection open forever.
 		ReadHeaderTimeout: 5 * time.Second,
@@ -111,6 +114,7 @@ func run() error {
 type stores struct {
 	products catalog.Repository
 	users    auth.Repository
+	carts    cart.Repository
 }
 
 // openStore builds the repositories chosen by the -store flag. The returned
@@ -141,7 +145,7 @@ func openMemoryStore(logger *slog.Logger) stores {
 		catalog.Product{ID: "p2", Name: "Wired Earbuds", Description: "3.5mm jack", Price: 29000, Stock: 0},
 		catalog.Product{ID: "p3", Name: "USB-C Charger", Description: "65W fast charging", Price: 99000, Stock: 12},
 	)
-	return stores{products: products, users: auth.NewMemoryRepository()}
+	return stores{products: products, users: auth.NewMemoryRepository(), carts: cart.NewMemoryRepository()}
 }
 
 // openPostgresStore connects to the database named by DATABASE_URL. ctx bounds
@@ -160,5 +164,10 @@ func openPostgresStore(ctx context.Context, logger *slog.Logger) (stores, func()
 		return stores{}, nil, err
 	}
 	logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
-	return stores{products: postgres.NewRepository(pool), users: postgres.NewAuthRepository(pool)}, pool.Close, nil
+	data := stores{
+		products: postgres.NewRepository(pool),
+		users:    postgres.NewAuthRepository(pool),
+		carts:    postgres.NewCartRepository(pool),
+	}
+	return data, pool.Close, nil
 }

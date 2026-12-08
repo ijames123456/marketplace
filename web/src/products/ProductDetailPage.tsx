@@ -1,5 +1,6 @@
 import { Link, useLocation, useParams } from "react-router";
 import type { Product } from "../api/products";
+import { AddToCart } from "../cart/AddToCart";
 import { formatSatang } from "../shared/format";
 import type { ProductState } from "../shared/routerState";
 import { StockBadge } from "./StockBadge";
@@ -66,6 +67,7 @@ function ProductArticle({ product: p }: { product: Product }) {
       <h2 className="text-2xl/relaxed font-bold">{p.name}</h2>
       <p className="text-3xl/relaxed font-bold text-indigo-600 tabular-nums">{formatSatang(p.price_satang)}</p>
       <StockBadge product={p} />
+      <AddToCart product={p} />
       <p className="whitespace-pre-line text-stone-600">{p.description}</p>
     </article>
   );

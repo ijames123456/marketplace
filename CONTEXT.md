@@ -20,8 +20,12 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **User** | A person who can log in: ID, Email, PasswordHash |
 | **Session** | One login: the SHA-256 of a token, the user, an expiry |
 | **Session token** | 256 random bits held only by the client, in the session cookie |
+| **Cart** | The products a user plans to buy; one per user, with no ID of its own |
+| **Cart line** | One product in a cart, with a Quantity |
+| **Quantity** | Units of one product in a cart |
+| **Subtotal / Total** | Current Price × Quantity / the sum of the Subtotals |
 
-Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
+Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
 
 ## Domain rules
 - Name must not be blank and is at most 200 characters; Description at most 2000; search query at most 100 (characters, not bytes).
@@ -32,6 +36,9 @@ Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define t
 - Search results are ordered by ID. The `in_stock` filter is applied before the limit.
 - Search is case-insensitive over name and description. `%`, `_` and `\` are ordinary characters.
 - Emails are trimmed and lower-cased, unique, and at most 254 characters. Passwords are 15–128 characters, stored only as argon2id hashes.
+- Every cart operation acts on the caller's own cart; no API takes a user ID.
+- Quantity is 1–99 and replaces the old one (it never adds). It must not exceed Stock when set; that check is advisory, because a cart reserves nothing.
+- A cart stores no price. Lines are ordered by when the product was first added.
 - A session lasts 7 days from login; only the token's hash is stored. An unknown email and a wrong password look the same to the caller.
 
 ## Layer boundaries
@@ -40,6 +47,7 @@ Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define t
 |---|---|---|
 | `internal/catalog` | Domain, validation, use cases | Know about HTTP or the database |
 | `internal/auth` | Users, passwords, sessions | Know about HTTP, cookies, the database or the catalog |
+| `internal/cart` | Cart rules and use cases; reads products through `catalog.Service` | Know about HTTP, the database or auth |
 | `internal/httpapi` | HTTP ↔ Service translation, error → status | Hold business rules |
 | `internal/postgres` | SQL, and mapping driver errors to domain errors | Expose pgx types to Service or handlers |
 | `cmd/api` | Wiring, timeouts, graceful shutdown | |

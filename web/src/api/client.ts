@@ -25,15 +25,26 @@ export class ApiError extends Error {
 }
 
 /**
+ * Sends a JSON body.
+ * @param method - "POST" or "PUT"
+ * @param path - the URL to send to
+ * @param body - the value to serialize
+ * @returns the response, whatever its status
+ */
+export function sendJSON(method: "POST" | "PUT", path: string, body: unknown): Promise<Response> {
+  // Without this header the API answers 415.
+  const headers = { "Content-Type": "application/json" };
+  return fetch(path, { method, headers, body: JSON.stringify(body) });
+}
+
+/**
  * Sends a JSON POST.
  * @param path - the URL to post to
  * @param body - the value to serialize
  * @returns the response, whatever its status
  */
 export function postJSON(path: string, body: unknown): Promise<Response> {
-  // Without this header the API answers 415.
-  const headers = { "Content-Type": "application/json" };
-  return fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
+  return sendJSON("POST", path, body);
 }
 
 /**
