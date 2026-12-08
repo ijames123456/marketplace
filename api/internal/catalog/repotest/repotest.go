@@ -82,6 +82,7 @@ func Run(t *testing.T, newRepo Factory) {
 	t.Run("CreateOnce keys are per owner", bind(newRepo, testCreateOnceScope))
 	t.Run("CreateOnce forgets an expired key", bind(newRepo, testCreateOnceExpiry))
 	t.Run("concurrent CreateOnce creates one product", bind(newRepo, testCreateOnceConcurrent))
+	t.Run("concurrent CreateOnce over an expired key creates one product", bind(newRepo, testCreateOnceConcurrentExpired))
 	t.Run("concurrent CreateOnce with other input has one winner", bind(newRepo, testCreateOnceConcurrentReused))
 	t.Run("a finished context is reported as such", bind(newRepo, testFinishedContext))
 }

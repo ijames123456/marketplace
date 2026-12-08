@@ -109,9 +109,10 @@ func testCreateOnceExpiry(t *testing.T, newRepo Factory) {
 // concurrentCalls is how many goroutines race for one key.
 const concurrentCalls = 20
 
-// raceCreateOnce starts concurrentCalls calls with one key at the same moment.
-// mark gives the input mark of call i. It returns every product and error.
-func raceCreateOnce(repo catalog.Repository, mark func(i int) byte) ([]catalog.Product, []error) {
+// raceCreateOnce starts concurrentCalls calls with one key at the same moment,
+// all made at the time now. mark gives the input mark of call i. It returns
+// every product and error.
+func raceCreateOnce(repo catalog.Repository, now time.Time, mark func(i int) byte) ([]catalog.Product, []error) {
 	got := make([]catalog.Product, concurrentCalls)
 	errs := make([]error, concurrentCalls)
 	gate := make(chan struct{})
@@ -120,7 +121,7 @@ func raceCreateOnce(repo catalog.Repository, mark func(i int) byte) ([]catalog.P
 		wg.Go(func() {
 			<-gate
 			p := candidate(fmt.Sprintf("p%02d", i))
-			got[i], errs[i] = repo.CreateOnce(context.Background(), p, idemKey(Alice, "k", mark(i), start))
+			got[i], errs[i] = repo.CreateOnce(context.Background(), p, idemKey(Alice, "k", mark(i), now))
 		})
 	}
 	close(gate)
@@ -132,7 +133,7 @@ func raceCreateOnce(repo catalog.Repository, mark func(i int) byte) ([]catalog.P
 // all receive it.
 func testCreateOnceConcurrent(t *testing.T, newRepo Factory) {
 	repo := newRepo(t)
-	got, errs := raceCreateOnce(repo, func(int) byte { return 1 })
+	got, errs := raceCreateOnce(repo, start, func(int) byte { return 1 })
 	if err := errors.Join(errs...); err != nil {
 		t.Fatalf("CreateOnce: %v", err)
 	}
@@ -140,6 +141,21 @@ func testCreateOnceConcurrent(t *testing.T, newRepo Factory) {
 		assertSameProduct(t, p, got[0])
 	}
 	assertStored(t, repo, got[0].ID)
+}
+
+// testCreateOnceConcurrentExpired is the same race over an expired key. In SQL
+// this is another path: an existing row is taken over instead of inserted.
+func testCreateOnceConcurrentExpired(t *testing.T, newRepo Factory) {
+	repo := newRepo(t)
+	mustCreateOnce(t, repo, candidate("old"), idemKey(Alice, "k", 1, start))
+	got, errs := raceCreateOnce(repo, start.Add(catalog.IdempotencyTTL), func(int) byte { return 2 })
+	if err := errors.Join(errs...); err != nil {
+		t.Fatalf("CreateOnce: %v", err)
+	}
+	for _, p := range got {
+		assertSameProduct(t, p, got[0])
+	}
+	assertStored(t, repo, "old", got[0].ID)
 }
 
 // assertSameProduct reports through t when got differs from want.
@@ -154,7 +170,7 @@ func assertSameProduct(t *testing.T, got, want catalog.Product) {
 // input, one wins and every other is refused.
 func testCreateOnceConcurrentReused(t *testing.T, newRepo Factory) {
 	repo := newRepo(t)
-	_, errs := raceCreateOnce(repo, func(i int) byte { return byte(i + 1) })
+	_, errs := raceCreateOnce(repo, start, func(i int) byte { return byte(i + 1) })
 	won := 0
 	for _, err := range errs {
 		won += countWinner(t, err)

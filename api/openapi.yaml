@@ -86,7 +86,7 @@ paths:
         are rejected. The body must be a single JSON object of at most 65536 bytes.
         With an Idempotency-Key header, repeating the request creates no second
         product: it answers 201 with the product as it was first created. The
-        key belongs to the logged-in user and is kept for 24 hours. Only a
+        key belongs to the logged-in user and is replayed for 24 hours. Only a
         success is kept, so a failed request can be repeated with the same key.
         A repeat sent while the first request is still running waits for it.
         Reusing a key with different values answers 422; values are compared

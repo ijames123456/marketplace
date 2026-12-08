@@ -52,7 +52,7 @@ func (r *ProductRepository) CreateOnce(ctx context.Context, p catalog.Product, k
 		return catalog.Product{}, wrapErr(ctx, "claim idempotency key", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return replay(ctx, tx, k)
+		return replayProductKey(ctx, tx, k)
 	}
 	if _, err := tx.Exec(ctx, saveSQL, p.ID, p.Name, p.Description, int64(p.Price), p.Stock); err != nil {
 		return catalog.Product{}, wrapErr(ctx, "save product", err)
@@ -63,10 +63,10 @@ func (r *ProductRepository) CreateOnce(ctx context.Context, p catalog.Product, k
 	return p, nil
 }
 
-// replay reads the product saved with the live key k through tx. It returns
+// replayProductKey reads the product saved with the live key k through tx. It returns
 // catalog.ErrIdempotencyKeyReused when the fingerprints differ, or a wrapped
 // driver or context error.
-func replay(ctx context.Context, tx pgx.Tx, k catalog.IdempotencyKey) (catalog.Product, error) {
+func replayProductKey(ctx context.Context, tx pgx.Tx, k catalog.IdempotencyKey) (catalog.Product, error) {
 	var (
 		sum   []byte
 		p     catalog.Product

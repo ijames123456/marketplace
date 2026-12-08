@@ -54,7 +54,7 @@ curl -i -b jar.txt -H "$j" -H 'Idempotency-Key: demo-1' \
   -d '{"name":"Keyboard","price_satang":100}' $u/products
 ```
 
-ลองต่อ: เปลี่ยน `name` โดยใช้ key เดิม (ได้ 422) และไม่ส่ง header สองครั้ง (ได้สินค้าสองชิ้น) เสร็จแล้วลบ `jar.txt` เพราะมี session token
+ลองต่อ: เปลี่ยน `name` โดยใช้ key เดิม (ได้ 422) และส่งสองครั้งโดยไม่มี header (ได้สินค้าสองชิ้น) เสร็จแล้วลบ `jar.txt` เพราะมี session token
 
 ถ้าใช้ `-store postgres` กับฐานข้อมูลเดิม ต้องรัน `scripts/migrate.sh` ก่อน (migration 0004)
 
@@ -67,11 +67,11 @@ curl -i -b jar.txt -H "$j" -H 'Idempotency-Key: demo-1' \
 | key เดิม ค่าเดิม | 201, body และ `Location` เดิม |
 | key เดิม ค่าต่าง | 422 |
 | คำขอซ้อนกัน | คำขอหลังรอ แล้วได้ 201 เดียวกัน รอเกิน timeout ได้ 503 |
-| key ว่าง, ยาวเกิน 255, มีช่องว่าง, ส่งสอง header | 400 |
+| key ว่าง, ยาวเกิน 255, มีช่องว่างหรืออักขระที่ไม่ใช่ ASCII, ส่งสอง header | 400 |
 
 - **ขอบเขตคือ ผู้ใช้ + key** ถ้าใช้ key อย่างเดียว ผู้ใช้อื่นที่เดา key ได้จะเห็นผลของเรา
-- **อายุ 24 ชม.**
-- **เก็บเฉพาะความสำเร็จ** 4xx และ 5xx ไม่จอง key จึงส่งซ้ำได้
+- **อายุ 24 ชม.** นับตามนาฬิกาของ API
+- **เก็บเฉพาะความสำเร็จ** คำขอที่ไม่ได้ commit ไม่จอง key จึงส่งซ้ำได้ ข้อควรรู้: ถ้า timeout ตอน `COMMIT` อาจได้ 503 ทั้งที่บันทึกแล้ว การส่งซ้ำจะได้ผลเดิม
 - **คำตอบเดิม** คือสินค้า "ตอนสร้าง" แม้ stock จะเปลี่ยนไปแล้ว
 
 หมายเหตุ: มีร่างมาตรฐานของ IETF เรื่อง header นี้ ซึ่งเท่าที่ทราบตอบ 409 เมื่อคำขอซ้อนกัน และกำหนดให้ค่าเป็น string ในเครื่องหมายคำพูด โปรเจกต์นี้เลือกให้รอ และรับค่าแบบไม่มีเครื่องหมายคำพูด (ยังไม่ได้เปิดร่างตรวจในบทนี้)
@@ -94,13 +94,13 @@ curl -i -b jar.txt -H "$j" -H 'Idempotency-Key: demo-1' \
 
 จึงเพิ่ม method เดียวใน Repository คือ `CreateOnce` (เหตุผลเดียวกับ `ReserveStock` ในบทที่ 10)
 
-- **memory:** `sync.Mutex` ครอบทั้งการอ่านและการเขียน
+- **memory:** `sync.RWMutex` (ใช้ `Lock` ฝั่งเขียน) ครอบทั้งการอ่านและการเขียน
 - **PostgreSQL:** transaction เดียว (`postgres/idempotency.go`)
   1. `INSERT ... ON CONFLICT (user_id, key) DO UPDATE ... WHERE expires_at <= now` เพื่อจอง key
   2. ได้ 1 แถว → บันทึกสินค้า → `COMMIT`
   3. ได้ 0 แถว → key ยังไม่หมดอายุ → อ่านผลเดิม
 
-เมื่อคำขอ A insert key แล้วแต่ยังไม่ commit คำขอ B ที่ insert key เดียวกันจะ **ค้างรอที่ unique index** ถ้า A commit B เห็นแถวและได้ผลเดิม ถ้า A rollback B insert ได้เอง จึงไม่ต้องเก็บสถานะ "กำลังทำ" และไม่มีสถานะค้างให้กู้
+เมื่อคำขอ A insert key แล้วแต่ยังไม่ commit คำขอ B ที่ insert key เดียวกันจะ **ค้างรอที่ unique index** ถ้า A commit B เห็นแถว แล้วได้ผลเดิม (หรือ 422 ถ้าค่าต่างกัน) ถ้า A rollback B insert ได้เอง ส่วนกรณี key หมดอายุ แถวมีอยู่แล้ว B จะรอ lock ของแถวนั้นแทน จึงไม่ต้องเก็บสถานะ "กำลังทำ" และไม่มีสถานะค้างให้กู้
 
 ## 7. Migration 0004
 
@@ -119,7 +119,7 @@ MCP ในอนาคตเรียก `Service.AddProductOnce` ได้เ�
 
 ## 9. Test
 
-- `catalog/repotest/idempotency.go`: ทั้งสอง store ต้องผ่าน รวมการยิง 20 goroutine พร้อมกัน
+- `catalog/repotest/idempotency.go`: ทั้งสอง store ต้องผ่าน รวมการยิง 20 goroutine พร้อมกัน ทั้งกับ key ใหม่และ key ที่หมดอายุ
 - `postgres`: `TestFailedCreateOnceKeepsNoKey` ทำให้การบันทึกสินค้าล้มหลังจอง key แล้วส่งซ้ำได้
 - `httpapi/idempotency_test.go` และ `contract_test.go`: พฤติกรรมระดับ HTTP
 
@@ -132,7 +132,7 @@ MCP ในอนาคตเรียก `Service.AddProductOnce` ได้เ�
 
 ## 11. ข้อจำกัดที่ยังเหลือ
 
-- แถวที่หมดอายุไม่ถูกลบ (จะถูกเขียนทับเมื่อใช้ key เดิมเท่านั้น)
+- แถวในตารางและ record ใน memory store ที่หมดอายุไม่ถูกลบ (จะถูกเขียนทับเมื่อใช้ key เดิมเท่านั้น)
 - ไม่จำกัดจำนวน key ต่อผู้ใช้
 - header ไม่บังคับ client ที่ไม่ส่งยังสร้างของซ้ำได้
 

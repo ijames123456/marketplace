@@ -216,3 +216,17 @@ func TestSearchQueryLengthCountsCharacters(t *testing.T) {
 		t.Errorf("101 characters: err = %v, want ValidationError", err)
 	}
 }
+
+// TestAddProductOnceRejects checks the guards that run before any storage: an
+// empty owner is a wiring bug, a bad key is the client's.
+func TestAddProductOnceRejects(t *testing.T) {
+	svc := NewService(NewMemoryRepository())
+	in := NewProduct{Name: "x", Price: 1}
+
+	if _, _, err := svc.AddProductOnce(context.Background(), "", "k", in); err == nil || errors.Is(err, ErrInvalidIdempotencyKey) {
+		t.Errorf("empty owner: err = %v, want an internal error", err)
+	}
+	if _, _, err := svc.AddProductOnce(context.Background(), "u", "", in); !errors.Is(err, ErrInvalidIdempotencyKey) {
+		t.Errorf("empty key: err = %v, want ErrInvalidIdempotencyKey", err)
+	}
+}

@@ -219,7 +219,8 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	}
 	tests = append(tests,
 		contractCase{name: "create without login", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 401},
-		// The first three share one key and run in this order.
+		// The first three share one key and run in this order. They check response
+		// shapes only; idempotency_test.go checks that the replay creates nothing.
 		contractCase{name: "create with a key", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "k1", want: 201},
 		contractCase{name: "create replayed", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "k1", want: 201},
 		contractCase{name: "create key reused", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"y","price_satang":1}`, idemKey: "k1", want: 422},
