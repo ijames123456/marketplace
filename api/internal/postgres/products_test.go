@@ -5,9 +5,11 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/catalog/repotest"
 )
@@ -60,11 +62,24 @@ func truncate(t *testing.T, pool *pgxpool.Pool, sql string) {
 	}
 }
 
+// createTestUser stores a user with the given id, or stops t with Fatal.
+func createTestUser(t *testing.T, users *AuthRepository, id string) {
+	t.Helper()
+	u := auth.User{ID: id, Email: id + "@example.com", PasswordHash: "$argon2id$fixture"}
+	if err := users.CreateUser(context.Background(), u); err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+}
+
 // newTestRepo returns a repository over an EMPTY products table.
 func newTestRepo(t *testing.T) *ProductRepository {
 	t.Helper()
 	pool := newTestPool(t)
-	truncate(t, pool, "TRUNCATE cart_items, products")
+	truncate(t, pool, "TRUNCATE idempotency_keys, cart_items, sessions, users, products")
+	users := NewAuthRepository(pool)
+	for _, id := range []string{repotest.Alice, repotest.Bob} {
+		createTestUser(t, users, id)
+	}
 	return NewProductRepository(pool)
 }
 
@@ -100,6 +115,26 @@ func TestDatabaseRejectsInvalidData(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) { assertSaveRejected(t, repo, tc.p) })
+	}
+}
+
+// TestFailedCreateOnceKeepsNoKey makes the product insert fail after the key
+// was claimed, then expects the same key to work: both were rolled back.
+func TestFailedCreateOnceKeepsNoKey(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	now := time.Now()
+	k := catalog.IdempotencyKey{
+		Owner: repotest.Alice, Key: "k", Fingerprint: make([]byte, 32),
+		Now: now, ExpiresAt: now.Add(catalog.IdempotencyTTL),
+	}
+	bad := catalog.Product{ID: "bad", Name: "x", Price: 0} // breaks products_price_positive
+	if _, err := repo.CreateOnce(ctx, bad, k); err == nil {
+		t.Fatal("expected the database to reject this product")
+	}
+	got, err := repo.CreateOnce(ctx, catalog.Product{ID: "good", Name: "x", Price: 1}, k)
+	if err != nil || got.ID != "good" {
+		t.Fatalf("retry = %+v, %v; want the product good", got, err)
 	}
 }
 

@@ -81,6 +81,11 @@ func (s stubRepo) Search(ctx context.Context, _ catalog.SearchParams) ([]catalog
 // Save ignores the product and returns the error from s.fail(ctx).
 func (s stubRepo) Save(ctx context.Context, _ catalog.Product) error { return s.fail(ctx) }
 
+// CreateOnce ignores its arguments and returns the error from s.fail(ctx).
+func (s stubRepo) CreateOnce(ctx context.Context, _ catalog.Product, _ catalog.IdempotencyKey) (catalog.Product, error) {
+	return catalog.Product{}, s.fail(ctx)
+}
+
 // stubAuthRepo is stubRepo for users and sessions.
 type stubAuthRepo struct {
 	auth.Repository
@@ -140,6 +145,7 @@ type contractCase struct {
 	want        int
 	cookie      *http.Cookie // nil: not logged in
 	fetchSite   string       // Sec-Fetch-Site, as a browser would send it
+	idemKey     string       // Idempotency-Key; "": not sent
 }
 
 // TestResponsesMatchOpenAPI sends one request per documented status, checks
@@ -213,6 +219,13 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	}
 	tests = append(tests,
 		contractCase{name: "create without login", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 401},
+		// The first three share one key and run in this order.
+		contractCase{name: "create with a key", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "k1", want: 201},
+		contractCase{name: "create replayed", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "k1", want: 201},
+		contractCase{name: "create key reused", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"y","price_satang":1}`, idemKey: "k1", want: 422},
+		contractCase{name: "create bad key", handler: creator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "two words", want: 400},
+		contractCase{name: "create with key, broken storage", handler: downCreator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "k1", want: 500},
+		contractCase{name: "create with key, too slow", handler: hangCreator, method: "POST", target: "/products", contentType: jsonType, body: valid, idemKey: "k1", want: 503},
 		contractCase{name: "create cross-site", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: valid, fetchSite: "cross-site", want: 403},
 
 		contractCase{name: "register", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: newUser, want: 201},
@@ -290,6 +303,9 @@ func runContractCase(t *testing.T, v validator.Validator, routes *http.ServeMux,
 	}
 	if tc.fetchSite != "" {
 		req.Header.Set("Sec-Fetch-Site", tc.fetchSite)
+	}
+	if tc.idemKey != "" {
+		req.Header.Set("Idempotency-Key", tc.idemKey)
 	}
 	rec := httptest.NewRecorder()
 	tc.handler.ServeHTTP(rec, req)

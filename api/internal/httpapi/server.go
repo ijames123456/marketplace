@@ -29,7 +29,7 @@ func NewHandler(svc *catalog.Service, authSvc *auth.Service, cartSvc *cart.Servi
 	// Go 1.22+ ServeMux understands methods and {wildcards} in patterns.
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(rsp))
-	products.New(svc, rsp).Routes(mux, account.RequireUser)
+	products.New(svc, rsp, currentUserID).Routes(mux, account.RequireUser)
 	account.Routes(mux)
 	carts.New(cartSvc, rsp, currentUserID).Routes(mux, account.RequireUser)
 	for _, opt := range opts {

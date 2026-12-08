@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 13 ตะกร้าสินค้า
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 14 Idempotency-Key
 
 ## Current
 - Week: 3
 - Phase: Frontend (Auth)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -35,6 +35,9 @@
 | 2026-12-08 | Cart: หนึ่งตะกร้าต่อผู้ใช้ (ไม่มี cart_id); `PUT` ตั้งจำนวน 1–99; `PUT`/`DELETE` ตอบ 200 พร้อมตะกร้าทั้งใบ | ส่งซ้ำได้โดยไม่ต้องมี Idempotency-Key | รออนุมัติ |
 | 2026-12-08 | Cart ไม่จองสต็อกและไม่เก็บราคา; FK เป็น ON DELETE CASCADE | ตัดสต็อกจริงตอน checkout | รออนุมัติ |
 | 2026-12-08 | `internal/cart` ใช้ error ของ `catalog`; อ่านสินค้าทีละรายการ (N+1) | ไม่ต้องเปลี่ยน interface ของ catalog | รออนุมัติ |
+| 2026-12-09 | Idempotency-Key กับ POST /products: ไม่บังคับ; 1–255 ASCII ที่มองเห็น (ผิด = 400); ขอบเขตผู้ใช้ + key; อายุ 24 ชม. | client เดิมไม่พัง; ผู้ใช้ไม่เห็นผลของกัน | รออนุมัติ |
+| 2026-12-09 | key เดิมค่าเดิม = 201 สินค้าตอนสร้าง; ค่าต่าง = 422 (เทียบ SHA-256 หลัง trim); คำขอซ้อนกันรอแล้วได้ผลเดิม ไม่ตอบ 409 | ไม่ต้องเก็บสถานะ "กำลังทำ" | รออนุมัติ |
+| 2026-12-09 | เก็บเฉพาะความสำเร็จ; สินค้าและ key อยู่ใน transaction เดียว (`Repository.CreateOnce`, breaking change); เก็บสำเนาสินค้าในตาราง key | 4xx/5xx/timeout ส่งซ้ำได้; คำตอบซ้ำไม่เปลี่ยนตาม stock | รออนุมัติ |
 | 2026-12-01 | Payment = Sandbox ของ Provider จริง | ห้ามเงินจริง | อนุมัติ (v2 prompts) |
 | 2026-12-01 | Vue ใช้เปรียบเทียบเท่านั้น | ผู้เรียนรู้ Vue แล้ว | รออนุมัติ |
 | — | LLM Provider | — | **ต้องเลือก** |
@@ -98,8 +101,10 @@
 - [x] แยก web/src เป็น folder api/, products/, auth/, shared/ (ไม่เปลี่ยนพฤติกรรม) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง; ไม่ได้ลองในเบราว์เซอร์
 - [x] ย้าย test ของ web ไป web/tests/ (ตามคำขอผู้เรียน) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง
 - [x] บทที่ 13 ตะกร้าสินค้า (lessons/w3-13-cart.md): internal/cart + carttest, migration 0003, GET /cart, PUT/DELETE /cart/items/{id}, หน้า /cart และปุ่มในหน้าสินค้า — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), npm format:check/lint/test 71 กรณี/build, curl, Chrome 158 + Edge 158 (headless, memory store) ผ่าน; review โค้ดใน PR #15 และแก้ 4 ข้อแล้ว, ยังไม่ได้ตรวจ Firefox, Safari, เบราว์เซอร์กับ PostgreSQL store
+- [x] บทที่ 14 Idempotency-Key (lessons/w3-14-idempotency-key.md): `Repository.CreateOnce` + contract test พร้อมกัน, migration 0004, header ใน POST /products, openapi.yaml — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), curl กับ memory store ผ่าน; ยังไม่ได้ลองกับเบราว์เซอร์หรือ Swagger UI
 
 ## In Progress
+- [x] Exercise บทที่ 14 (header `Idempotent-Replayed: true`) — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026) พร้อมเฉลย Knowledge Check ในบทเรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker) ผ่าน
 - [x] Exercise บทที่ 13 (จำกัด 20 รายการในตะกร้าแม้ส่งพร้อมกัน) — Claude ใส่ใน api/ และ web/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker), npm format:check/lint/test 72 กรณี/build ผ่าน; ถอด lock แล้ว test ล้ม; ไม่ได้ลองในเบราว์เซอร์
 - [x] Refactor โครงสร้าง api/ ตามคำขอผู้เรียน: แยก httpapi เป็น httpx, products, accounts; postgres.Repository เป็น ProductRepository; ลบ Service.CreateProduct; เพิ่ม Service.ReserveMany (ไม่มี endpoint); 422 ของคำค้นยาวเกินตอบ field `q` (เดิม `query`) — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; ไม่ได้ลอง curl หรือเบราว์เซอร์; โค้ดและ path ที่ยกมาในบทเรียนยังเป็นแบบเก่า
 - [x] Swagger UI ที่ `/docs` (flag `-docs`, checkpoint W2) — gofmt, vet, lint, test ผ่าน; Edge headless: CSS โหลดผ่าน SRI, endpoint ครบ, Try it out ของ GET /healthz ได้ 200 (login ผ่าน UI ยังไม่ได้ลอง); `-race` และ integration test ไม่ได้รัน
@@ -113,8 +118,7 @@
 - [x] Exercise บทที่ 1, 2, 4, 5 — Claude ใส่ใน api/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 ## Next
-1. บทที่ 14 Idempotency-Key กับ POST /products (ต้องคิดขอบเขตของ key: ผู้ใช้ + key)
-2. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
+1. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
 
 ## Open Questions
 - ใช้ LLM Provider ตัวไหน (มีเครดิต API อยู่แล้วหรือไม่)
@@ -123,6 +127,8 @@
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
+- แถว idempotency_keys ที่หมดอายุไม่ถูกลบ และไม่จำกัดจำนวน key ต่อผู้ใช้
+- ต้องรัน `scripts/migrate.sh` (migration 0004) กับฐานข้อมูล dev เดิมก่อนใช้ `-store postgres`
 - ตะกร้าไม่จองสต็อกและไม่เก็บราคา — checkout ต้องตรวจซ้ำ
 - GET /cart เป็น N+1 และไม่ใช่ snapshot; สินค้าที่ถูกลบระหว่างตรวจกับบันทึก ตอบ 404 เฉพาะ PostgreSQL
 - ตะกร้าไม่ sync ข้ามแท็บ
@@ -134,7 +140,7 @@
 - ILIKE กับตัวอักษรนอก ASCII ขึ้นกับ locale ของ DB
 - ไม่ทราบพฤติกรรม image postgres 18+ เรื่อง path ของ data volume — ตรวจก่อนอัปเกรด
 - ชั่วโมง W1 (ประมาณการจาก estimated_hours): บทที่ 1–6 = 21.5 ชม. เทียบแผน 15 ชม. (ไม่รวม Platform 6 ชม. ที่ข้าม) → เกิน ~6.5 ชม.; **ยังไม่ทราบเวลาจริงที่ผู้เรียนใช้** (Open Question)
-- **POST /products: ผู้ใช้ที่สมัครได้ทุกคนสร้างสินค้าได้ (ยังไม่มี authorization), ไม่มี rate limit และไม่ idempotent** — ห้าม deploy
+- **POST /products: ผู้ใช้ที่สมัครได้ทุกคนสร้างสินค้าได้ (ยังไม่มี authorization), ไม่มี rate limit และ idempotent เฉพาะเมื่อ client ส่ง Idempotency-Key** — ห้าม deploy
 - **POST /users, POST /sessions ไม่มี rate limit** — เดารหัสได้ และ argon2 19 MiB ต่อครั้งทำให้หน่วยความจำหมดได้
 - POST /users ตอบ 409 จึงเปิดเผยว่าอีเมลไหนสมัครแล้ว; ไม่มียืนยันอีเมล, ตรวจรหัสที่เคยรั่ว, เปลี่ยนรหัส, ออกจากทุกอุปกรณ์
 - session หมดอายุไม่ถูกลบ; login ใหม่ไม่ยกเลิก session เก่า
@@ -150,7 +156,7 @@
 - libopenapi-validator ปักที่ 0.14.0 (ใหม่กว่านี้ต้อง Go 1.26); go directive ใน go.mod = 1.25.7
 - ตรวจ unknown field ใน decode.go อิงข้อความ error ของ encoding/json (เปราะ; มี test จับ)
 - Validate ยังไม่จำกัดค่าสูงสุดของ stock (price จำกัดแล้ว 100,000,000 สตางค์)
-- ReserveStock เป็น atomic แล้ว แต่ **ห้ามเปิดผ่าน HTTP/MCP ก่อนมี auth และ Idempotency-Key**
+- ReserveStock เป็น atomic แล้ว แต่ **ห้ามเปิดผ่าน HTTP/MCP ก่อนมี auth และ Idempotency-Key ของ endpoint นั้น**
 - Save (upsert) เขียน stock ทับได้ — ต้องคิดก่อนเพิ่ม endpoint แก้สินค้า
 
 ## File Map
@@ -180,6 +186,7 @@
 | lessons/w3-11-session-login.md | บทที่ 11 |
 | lessons/w3-12-react-login.md | บทที่ 12 |
 | lessons/w3-13-cart.md | บทที่ 13 |
+| lessons/w3-14-idempotency-key.md | บทที่ 14 |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |
 | web/src/cart/ | หน้าตะกร้า, ปุ่มใส่ตะกร้า, useCart |
 | web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |

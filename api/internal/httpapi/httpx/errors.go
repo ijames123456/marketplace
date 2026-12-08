@@ -3,6 +3,7 @@ package httpx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -40,6 +41,13 @@ func (rs Responder) Error(w http.ResponseWriter, r *http.Request, err error) {
 
 	case errors.Is(err, auth.ErrUnauthenticated):
 		WriteProblem(w, r, http.StatusUnauthorized, "log in first", nil)
+
+	case errors.Is(err, catalog.ErrInvalidIdempotencyKey):
+		WriteProblem(w, r, http.StatusBadRequest,
+			fmt.Sprintf("send one Idempotency-Key header of 1 to %d visible ASCII characters", catalog.MaxIdempotencyKeyLen), nil)
+
+	case errors.Is(err, catalog.ErrIdempotencyKeyReused):
+		WriteProblem(w, r, http.StatusUnprocessableEntity, "this Idempotency-Key was already used with a different request", nil)
 
 	case errors.Is(err, catalog.ErrNotFound):
 		WriteProblem(w, r, http.StatusNotFound, "product not found", nil)

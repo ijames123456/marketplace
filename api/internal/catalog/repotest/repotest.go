@@ -77,6 +77,12 @@ func Run(t *testing.T, newRepo Factory) {
 	// Two carts listing the same products in opposite order is the classic way
 	// to deadlock: each holds one row and waits for the other.
 	t.Run("concurrent ReserveMany in opposite order does not deadlock", bind(newRepo, testReserveManyNoDeadlock))
+	t.Run("CreateOnce replays the first product", bind(newRepo, testCreateOnceReplay))
+	t.Run("CreateOnce refuses a key with other input", bind(newRepo, testCreateOnceReused))
+	t.Run("CreateOnce keys are per owner", bind(newRepo, testCreateOnceScope))
+	t.Run("CreateOnce forgets an expired key", bind(newRepo, testCreateOnceExpiry))
+	t.Run("concurrent CreateOnce creates one product", bind(newRepo, testCreateOnceConcurrent))
+	t.Run("concurrent CreateOnce with other input has one winner", bind(newRepo, testCreateOnceConcurrentReused))
 	t.Run("a finished context is reported as such", bind(newRepo, testFinishedContext))
 }
 

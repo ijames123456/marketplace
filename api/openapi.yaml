@@ -84,6 +84,19 @@ paths:
       description: >
         The server assigns the id. Unknown fields (including id and in_stock)
         are rejected. The body must be a single JSON object of at most 65536 bytes.
+        With an Idempotency-Key header, repeating the request creates no second
+        product: it answers 201 with the product as it was first created. The
+        key belongs to the logged-in user and is kept for 24 hours. Only a
+        success is kept, so a failed request can be repeated with the same key.
+        A repeat sent while the first request is still running waits for it.
+        Reusing a key with different values answers 422; values are compared
+        after trimming name and description.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: A new random value (for example a UUID) for each product to create.
+          schema: { type: string, minLength: 1, maxLength: 255, pattern: "^[!-~]+$" }
       requestBody:
         required: true
         content:
@@ -96,6 +109,11 @@ paths:
             Location:
               description: Path of the new product.
               schema: { type: string, examples: ["/products/p_9f2c4e1a7b3d4c5e8a6b0d1f2e3c4b5a"] }
+            Idempotent-Replayed:
+              description: >
+                Sent as "true" only when the Idempotency-Key was already used and
+                this answer repeats the earlier creation.
+              schema: { type: string, enum: ["true"] }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Product" }
