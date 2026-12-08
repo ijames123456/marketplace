@@ -28,7 +28,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: api/go.mod
-          cache-dependency-path: api/go.sum
+          # No cache here. This job has the same cache key as the api job in ci.yml and
+          # finishes first, so it would save a cache without the test builds, and a saved
+          # key is never overwritten: the api job would compile everything on every run.
+          cache: false
 
       # Reports only vulnerabilities that our code can reach. The version is pinned for repeatable runs.
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
