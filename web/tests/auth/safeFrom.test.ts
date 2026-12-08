@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { safeFrom } from "./safeFrom";
+import { safeFrom } from "../../src/auth/safeFrom";
 
 test.each(["/products/p1", "/?q=usb&in_stock=true", "/registered-items", "/products/p1#top"])(
   "safeFrom keeps %s",

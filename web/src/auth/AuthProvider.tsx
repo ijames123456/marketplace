@@ -1,8 +1,8 @@
 // Who is logged in, shared with every component. Vue would use provide/inject
 // or a Pinia store; React's built-in way is a context.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { unlessAborted } from "./abortable";
-import { createSession, deleteSession, fetchMe, type Credentials, type User } from "./api";
+import { unlessAborted } from "../shared/abortable";
+import { createSession, deleteSession, fetchMe, type Credentials, type User } from "../api/auth";
 import { CookieNotStoredError } from "./authErrors";
 
 // Not called "Session": in CONTEXT.md a Session is the server's login record.

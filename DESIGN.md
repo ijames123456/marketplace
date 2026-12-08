@@ -51,13 +51,13 @@ Use one accent color. Every text pair must meet WCAG AA contrast, and input bord
 | Register and log in | One centered card (`max-w-md`). Field errors under their input; other errors above the form. Above the form: a green notice after registering, or an amber warning when the login state cannot be checked. Button disabled while sending |
 | User menu | Links when logged out; email and outlined log-out button when logged in |
 
-## Shared components (`web/src/ui.tsx`)
+## Shared components (`web/src/shared/ui.tsx`)
 - `LoadError`: error message and retry button.
 - `Notice`: empty and not-found box.
 - `Loading`: status text with spinner.
 - Class strings: `focusRing`, `container`, `surface`, `link`, `button`, `outlineButton`, `input`, `alertBox`.
 
-`StockBadge` (`web/src/StockBadge.tsx`): stock state, always with text.
+`StockBadge` (`web/src/products/StockBadge.tsx`): stock state, always with text.
 
 ## Accessibility
 - Buttons and links show a `focus-visible` outline in the accent color.

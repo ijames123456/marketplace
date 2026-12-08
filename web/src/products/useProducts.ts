@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { unlessAborted } from "./abortable";
-import { fetchProducts, type Product, type ProductPage } from "./api";
-import { errorMessage } from "./errorMessage";
+import { unlessAborted } from "../shared/abortable";
+import { fetchProducts, type Product, type ProductPage } from "../api/products";
+import { errorMessage } from "../shared/errorMessage";
 
 type Status = "loading" | "ready" | "error";
 

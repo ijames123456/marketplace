@@ -1,4 +1,4 @@
-import type { Product } from "./api";
+import type { Product } from "../api/products";
 
 /**
  * Says whether a product can be bought. Text carries the meaning, not only color.

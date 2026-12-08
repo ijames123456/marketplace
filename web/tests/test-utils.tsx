@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
-import { App } from "./App";
+import { App } from "../src/App";
 
 /**
  * Builds an API product for a test reply.

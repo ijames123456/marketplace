@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { unlessAborted } from "./abortable";
-import { fetchProduct, type Product } from "./api";
-import { errorMessage } from "./errorMessage";
+import { unlessAborted } from "../shared/abortable";
+import { fetchProduct, type Product } from "../api/products";
+import { errorMessage } from "../shared/errorMessage";
 
 // One state value instead of several: "ready without a product" cannot happen.
 type State =

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { noContent, product, renderApp, reply, stubFetch } from "./test-utils";
+import { noContent, product, renderApp, reply, stubFetch } from "../test-utils";
 
 const user = { id: "u_1", email: "a@example.com" };
 
