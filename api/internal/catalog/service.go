@@ -66,12 +66,12 @@ type Page struct {
 //
 // in carries the query, the in-stock filter, the cursor (After) and the page
 // size (0 = DefaultPageSize). It returns the page (Items is never nil;
-// NextAfter is "" on the last page), a *ValidationError for a query over 100
+// NextAfter is "" on the last page), a *ValidationError for a query over MaxQueryLen
 // characters or a limit outside 1..MaxPageSize, or the wrapped Repository error.
 func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, error) {
 	var problems []FieldError
-	if utf8.RuneCountInString(in.Query) > 100 { // characters, not bytes
-		problems = append(problems, FieldError{Field: "query", Message: "must be at most 100 characters"})
+	if utf8.RuneCountInString(in.Query) > MaxQueryLen { // characters, not bytes
+		problems = append(problems, FieldError{Field: "query", Message: fmt.Sprintf("must be at most %d characters", MaxQueryLen)})
 	}
 	limit := in.Limit
 	switch {
