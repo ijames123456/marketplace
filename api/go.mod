@@ -2,6 +2,8 @@ module github.com/ijames123456/marketplace/api
 
 go 1.25.7
 
+toolchain go1.26.11
+
 require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/pb33f/libopenapi v0.38.6

@@ -22,7 +22,7 @@ last_verified: 2026-12-08
 | `npm run build` (รวม type check) | ✅ |
 | `/`, `/products/p1`, `/products/nope`, `/nothing` กับ Go API (memory store) ใน Edge headless | ✅ |
 | การคลิกลิงก์ และปุ่ม Back ในเบราว์เซอร์จริง | ⚠️ ยังไม่ได้ลอง (คลิกลิงก์มีแค่ใน test) |
-| เฉลย Exercise | ✅ ใส่ใน `web/` แล้วตามคำขอผู้เรียน (9 กรณี, build) |
+| เฉลย Exercise | ✅ ใส่ใน `web/` แล้วตามคำขอผู้เรียน (11 กรณี, build) |
 
 ## 1. Learning Objectives
 
@@ -137,6 +137,17 @@ function setParam(name: string, value: string) {
 - `setQ(draft.trim())` ทั้งสองที่ เป็น `setParam("q", draft.trim())`
 - `setInStock(e.target.checked)` เป็น `setParam("in_stock", e.target.checked ? "true" : "")`
 
+**กับดัก:** updater ของ `setParams` ไม่เหมือนของ `useState` ค่า `old` คือ URL ของ render ที่สร้าง `setParams` ตัวนั้น ไม่ใช่ค่าล่าสุด timer ของ debounce ที่ถือ `setParam` ตัวเก่าจึงลบ checkbox ที่เพิ่งติ๊ก ให้ห่อด้วย `useEffectEvent` ซึ่งเห็น render ล่าสุดเสมอ:
+
+```ts
+const searchDraft = useEffectEvent(() => setParam("q", draft.trim()));
+
+useEffect(() => {
+  const timer = setTimeout(() => searchDraft(), 300);
+  return () => clearTimeout(timer);
+}, [draft]);
+```
+
 test:
 
 ```ts
@@ -151,7 +162,7 @@ test("the search comes from the URL", async () => {
 });
 ```
 
-ลิงก์ "← กลับไปรายการสินค้า" ยังไปที่ `/` คำค้นจึงหายเมื่อกดลิงก์นั้น เฉลยนี้แก้เฉพาะปุ่ม Back และการ refresh
+ลิงก์ "← กลับไปรายการสินค้า" ต้องเก็บคำค้นด้วย: `ProductResults` ส่ง `state={{ search }}` (จาก `useLocation()`) ไปกับ `<Link>` แล้ว `ProductDetailPage` ใช้ `<Link to={{ pathname: "/", search }}>` ถ้าเปิดหน้ารายละเอียดตรง ๆ จะไม่มี state ลิงก์จึงไปรายการที่ไม่กรอง
 </details>
 
 ## 8. Knowledge Check

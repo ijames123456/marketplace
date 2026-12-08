@@ -1,9 +1,11 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { formatSatang } from "./format";
 import { useProducts } from "./useProducts";
 
 export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) {
   const { items, status, error, hasMore, loadMore, retry } = useProducts(q, inStock);
+
+  const { search } = useLocation(); // the detail page needs it to link back
 
   return (
     <section>
@@ -15,7 +17,7 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
           <li key={p.id}>
             <h2>
               {/* <Link> is <router-link>: it changes the URL without reloading the page. */}
-              <Link to={`/products/${encodeURIComponent(p.id)}`}>{p.name}</Link>
+              <Link to={`/products/${encodeURIComponent(p.id)}`} state={{ search }}>{p.name}</Link>
             </h2>
             {/* {text} is escaped by React, like {{ }} in Vue. */}
             <p>{p.description}</p>

@@ -19,7 +19,7 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 - Checks: `gofmt -l .` · `go vet ./...` · `go test -count=1 ./...`
 - Integration tests need `TEST_DATABASE_URL`; otherwise they are skipped.
 - On this machine (Windows):
-  - No gcc: run `-race` in the `golang:1.25` image (command in README).
+  - No gcc: run `-race` in the `golang:1.26` image (command in README).
   - Port 5432 belongs to another project. **Do not stop that container**; use `DB_PORT=5433`.
   - Run `scripts/*.sh` with Git Bash, not the WSL `bash`.
 
