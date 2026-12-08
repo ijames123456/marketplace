@@ -20,6 +20,8 @@ test.each([
   "/login",
   "/register?x=1",
   "/Login/",
+  "/login//",
+  "/register///?x=1",
   "//[",
   "//evil.com:99999",
   "",

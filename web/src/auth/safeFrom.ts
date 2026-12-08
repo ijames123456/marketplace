@@ -34,9 +34,12 @@ function parsePath(from: string): URL | null {
 }
 
 /**
+ * Reports whether a path is a login or register form page.
  * @param pathname - a parsed path
  * @returns true when the router would show a form page for it ("/Login/" too)
  */
 function isForm(pathname: string): boolean {
-  return forms.includes(pathname.toLowerCase().replace(/\/+$/, ""));
+  // The lookbehind lets a match start only at the first slash of a run. Without it
+  // the engine retries from every slash, which is quadratic on a long run.
+  return forms.includes(pathname.toLowerCase().replace(/(?<!\/)\/+$/, ""));
 }

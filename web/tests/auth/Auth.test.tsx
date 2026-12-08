@@ -66,14 +66,14 @@ test("a visitor sees the login and register links", async () => {
   fakeApi();
   renderApp();
   await screen.findByRole("link", { name: "เข้าสู่ระบบ" });
-  screen.getByRole("link", { name: "สมัครสมาชิก" });
+  expect(screen.getByRole("link", { name: "สมัครสมาชิก" })).toBeTruthy();
 });
 
 test("a logged-in user sees the email and the logout button", async () => {
   fakeApi().server.loggedIn = true;
   renderApp();
   await screen.findByText(user.email);
-  screen.getByRole("button", { name: "ออกจากระบบ" });
+  expect(screen.getByRole("button", { name: "ออกจากระบบ" })).toBeTruthy();
 });
 
 test("login sends JSON with the password untouched and goes to the list", async () => {
@@ -231,7 +231,7 @@ test("a failed GET /me can be retried", async () => {
 
   fail = false;
   fireEvent.click(retry);
-  await screen.findByText(user.email);
+  expect(await screen.findByText(user.email)).toBeTruthy();
 });
 
 test("login returns to the page the login link was on", async () => {
@@ -241,7 +241,7 @@ test("login returns to the page the login link was on", async () => {
   await submitForm("เข้าสู่ระบบ");
 
   await screen.findByRole("heading", { name: "First" });
-  await screen.findByText(user.email);
+  expect(await screen.findByText(user.email)).toBeTruthy();
 });
 
 test.each(["/login", "/register"])("%s redirects a logged-in user to the list", async (path) => {
