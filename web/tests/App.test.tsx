@@ -75,7 +75,7 @@ test("clicking a product opens its detail page and the link goes back", async ()
   await screen.findByText("Full details");
 
   fireEvent.click(screen.getByRole("link", { name: /กลับ/ }));
-  await screen.findByLabelText("ค้นหาสินค้า");
+  expect(await screen.findByLabelText("ค้นหาสินค้า")).toBeTruthy();
 });
 
 test("an unknown product id says not found", async () => {
@@ -99,7 +99,7 @@ test("a server error on the detail page can be retried", async () => {
 test("an unknown URL shows a page-not-found message", () => {
   stubFetch(() => reply({ items: [], next_cursor: null }));
   renderApp("/nothing/here");
-  screen.getByText("ไม่พบหน้านี้");
+  expect(screen.getByText("ไม่พบหน้านี้")).toBeTruthy();
 });
 
 test("the search comes from the URL", async () => {
@@ -140,7 +140,7 @@ test("the page-not-found message links to the product list", async () => {
 
   fireEvent.click(screen.getByRole("link", { name: "ไปหน้ารายการสินค้า" }));
 
-  await screen.findByLabelText("ค้นหาสินค้า");
+  expect(await screen.findByLabelText("ค้นหาสินค้า")).toBeTruthy();
 });
 
 test("the link back from a product keeps the search", async () => {
