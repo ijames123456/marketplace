@@ -25,6 +25,7 @@ Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define t
 - Price > 0; Stock ≥ 0; no maximum is defined yet.
 - The server assigns IDs (`p_` + 128 random bits). Clients cannot choose them.
 - `Save` is an upsert.
+- Reserving stock is one atomic step in the Repository (never `Get` then `Save`); a failed reservation changes nothing.
 - Search results are ordered by ID. The `in_stock` filter is applied before the limit.
 - Search is case-insensitive over name and description. `%`, `_` and `\` are ordinary characters.
 

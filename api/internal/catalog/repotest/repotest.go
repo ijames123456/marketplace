@@ -11,6 +11,7 @@ package repotest
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -215,6 +216,138 @@ func Run(t *testing.T, newRepo Factory) {
 		}
 	})
 
+	t.Run("ReserveStock", func(t *testing.T) {
+		tests := []struct {
+			name      string
+			id        string
+			qty       int
+			wantStock int // stock of p1 afterwards
+			wantErr   error
+		}{
+			{"part of the stock", "p1", 2, 3, nil},
+			{"all of the stock", "p1", 5, 0, nil},
+			{"more than the stock changes nothing", "p1", 6, 5, catalog.ErrInsufficientStock},
+			{"beyond 32 bits is still just too many", "p1", math.MaxInt32 + 1, 5, catalog.ErrInsufficientStock},
+			{"unknown product", "nope", 1, 5, catalog.ErrNotFound},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				repo := seeded(t, newRepo)
+				got, err := repo.ReserveStock(ctx, tc.id, tc.qty)
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				stored, _ := repo.Get(ctx, "p1")
+				if stored.Stock != tc.wantStock {
+					t.Errorf("stored stock = %d, want %d", stored.Stock, tc.wantStock)
+				}
+				if tc.wantErr == nil && got != stored {
+					t.Errorf("returned %+v, stored %+v", got, stored)
+				}
+			})
+		}
+	})
+
+	t.Run("ReserveStock rejects qty below 1", func(t *testing.T) {
+		repo := seeded(t, newRepo)
+		for _, qty := range []int{0, -1} {
+			if _, err := repo.ReserveStock(ctx, "p1", qty); err == nil {
+				t.Errorf("qty %d: want an error", qty)
+			}
+		}
+		if got, _ := repo.Get(ctx, "p1"); got.Stock != 5 {
+			t.Errorf("stock = %d, want 5", got.Stock)
+		}
+	})
+
+	t.Run("concurrent ReserveStock never oversells", func(t *testing.T) {
+		repo := seeded(t, newRepo) // p1 has 5
+		const buyers = 20
+		start := make(chan struct{})
+		results := make(chan error, buyers)
+		for range buyers {
+			go func() {
+				<-start // release everyone together to make them collide
+				_, err := repo.ReserveStock(ctx, "p1", 1)
+				results <- err // t.Fatal must not be called from this goroutine
+			}()
+		}
+		close(start)
+
+		sold := 0
+		for range buyers {
+			switch err := <-results; {
+			case err == nil:
+				sold++
+			case !errors.Is(err, catalog.ErrInsufficientStock):
+				t.Errorf("unexpected error: %v", err)
+			}
+		}
+		got, _ := repo.Get(ctx, "p1")
+		if sold != 5 || got.Stock != 0 {
+			t.Errorf("sold %d, stock left %d; want 5 sold, 0 left", sold, got.Stock)
+		}
+	})
+
+	t.Run("ReserveMany", func(t *testing.T) {
+		// Seed stock: p1 = 5, p2 = 0, p3 = 12.
+		tests := []struct {
+			name    string
+			items   []catalog.Reservation
+			wantErr error
+			wantP1  int
+			wantP3  int
+		}{
+			{"all items available", []catalog.Reservation{{ID: "p1", Qty: 2}, {ID: "p3", Qty: 3}}, nil, 3, 9},
+			{"one sold out changes nothing", []catalog.Reservation{{ID: "p1", Qty: 1}, {ID: "p2", Qty: 1}}, catalog.ErrInsufficientStock, 5, 12},
+			{"one unknown changes nothing", []catalog.Reservation{{ID: "p1", Qty: 1}, {ID: "zz", Qty: 1}}, catalog.ErrNotFound, 5, 12},
+			{"the same product twice adds up", []catalog.Reservation{{ID: "p1", Qty: 3}, {ID: "p1", Qty: 3}}, catalog.ErrInsufficientStock, 5, 12},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				repo := seeded(t, newRepo)
+				if err := repo.ReserveMany(ctx, tc.items); !errors.Is(err, tc.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				p1, _ := repo.Get(ctx, "p1")
+				p3, _ := repo.Get(ctx, "p3")
+				if p1.Stock != tc.wantP1 || p3.Stock != tc.wantP3 {
+					t.Errorf("stock p1=%d p3=%d, want %d and %d", p1.Stock, p3.Stock, tc.wantP1, tc.wantP3)
+				}
+			})
+		}
+	})
+
+	// Two carts listing the same products in opposite order is the classic way
+	// to deadlock: each holds one row and waits for the other.
+	t.Run("concurrent ReserveMany in opposite order does not deadlock", func(t *testing.T) {
+		repo := seeded(t, newRepo)
+		for _, id := range []string{"p1", "p3"} {
+			if err := repo.Save(ctx, catalog.Product{ID: id, Name: "x", Price: 1, Stock: 1000}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const carts = 40
+		results := make(chan error, carts)
+		for i := range carts {
+			items := []catalog.Reservation{{ID: "p1", Qty: 1}, {ID: "p3", Qty: 1}}
+			if i%2 == 1 {
+				items[0], items[1] = items[1], items[0]
+			}
+			go func() { results <- repo.ReserveMany(ctx, items) }()
+		}
+		for range carts {
+			if err := <-results; err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		}
+		p1, _ := repo.Get(ctx, "p1")
+		p3, _ := repo.Get(ctx, "p3")
+		if p1.Stock != 1000-carts || p3.Stock != 1000-carts {
+			t.Errorf("stock p1=%d p3=%d, want %d", p1.Stock, p3.Stock, 1000-carts)
+		}
+	})
+
 	t.Run("a finished context is reported as such", func(t *testing.T) {
 		repo := seeded(t, newRepo)
 		cancelled, cancel := context.WithCancel(context.Background())
@@ -228,6 +361,12 @@ func Run(t *testing.T, newRepo Factory) {
 		}
 		if err := repo.Save(cancelled, seed[0]); !errors.Is(err, context.Canceled) {
 			t.Errorf("Save: want context.Canceled, got %v", err)
+		}
+		if _, err := repo.ReserveStock(cancelled, "p1", 1); !errors.Is(err, context.Canceled) {
+			t.Errorf("ReserveStock: want context.Canceled, got %v", err)
+		}
+		if err := repo.ReserveMany(cancelled, []catalog.Reservation{{ID: "p1", Qty: 1}}); !errors.Is(err, context.Canceled) {
+			t.Errorf("ReserveMany: want context.Canceled, got %v", err)
 		}
 	})
 }

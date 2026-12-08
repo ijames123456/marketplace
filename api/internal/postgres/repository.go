@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,6 +57,15 @@ const (
 			price_satang = EXCLUDED.price_satang,
 			stock        = EXCLUDED.stock,
 			updated_at   = now()`
+
+	// The condition and the subtraction are one statement. The UPDATE locks the
+	// row; a concurrent UPDATE of the same row waits, then re-checks the WHERE
+	// against the new stock (READ COMMITTED), so stock cannot be sold twice.
+	// ::bigint lets a huge qty mean "not enough" instead of failing to encode.
+	reserveSQL = `UPDATE products
+		SET stock = stock - $2::bigint, updated_at = now()
+		WHERE id = $1 AND stock >= $2::bigint
+		RETURNING ` + columns
 )
 
 // Repository stores products in PostgreSQL.
@@ -145,6 +155,26 @@ func (r *Repository) Save(ctx context.Context, p catalog.Product) error {
 	return nil
 }
 
+func (r *Repository) ReserveStock(ctx context.Context, id string, qty int) (catalog.Product, error) {
+	if qty < 1 {
+		return catalog.Product{}, fmt.Errorf("reserve stock: qty must be at least 1, got %d", qty)
+	}
+	p, err := scanProduct(r.pool.QueryRow(ctx, reserveSQL, id, qty))
+	if err == nil {
+		return p, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return catalog.Product{}, wrapErr(ctx, "reserve stock", err)
+	}
+	// No row was updated: either the product does not exist or it has too few.
+	// This second query only picks the error message; nothing depends on it
+	// for correctness.
+	if _, err := r.Get(ctx, id); err != nil {
+		return catalog.Product{}, err
+	}
+	return catalog.Product{}, catalog.ErrInsufficientStock
+}
+
 // scanner is satisfied by both a single row (QueryRow) and a result set (Query).
 type scanner interface {
 	Scan(dest ...any) error
@@ -175,4 +205,45 @@ func wrapErr(ctx context.Context, op string, err error) error {
 		return fmt.Errorf("%s: %w", op, ctxErr)
 	}
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+func (r *Repository) ReserveMany(ctx context.Context, items []catalog.Reservation) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return wrapErr(ctx, "begin reservation", err)
+	}
+	// Covers every early return below. After a successful Commit it does nothing.
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Every transaction locks rows in the same order (by id), so two carts can
+	// never each hold a row the other is waiting for. Clone: do not reorder the
+	// caller's slice.
+	sorted := slices.Clone(items)
+	slices.SortFunc(sorted, func(a, b catalog.Reservation) int { return strings.Compare(a.ID, b.ID) })
+
+	for _, it := range sorted {
+		if it.Qty < 1 {
+			return fmt.Errorf("reserve many: qty must be at least 1, got %d", it.Qty)
+		}
+		// tx, not r.pool: a pool query runs on another connection, outside the
+		// transaction, and would be committed on its own.
+		_, err := scanProduct(tx.QueryRow(ctx, reserveSQL, it.ID, it.Qty))
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Same connection again: asking the pool for a second one while
+			// holding the first can exhaust the pool under load.
+			if _, err := scanProduct(tx.QueryRow(ctx, getSQL, it.ID)); errors.Is(err, pgx.ErrNoRows) {
+				return catalog.ErrNotFound
+			} else if err != nil {
+				return wrapErr(ctx, "reserve many", err)
+			}
+			return catalog.ErrInsufficientStock
+		}
+		if err != nil {
+			return wrapErr(ctx, "reserve many", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return wrapErr(ctx, "commit reservation", err)
+	}
+	return nil
 }
