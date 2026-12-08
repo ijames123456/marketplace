@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Temporary build folder of scripts/dev.sh
+.dev.*/
+
 # Go build output
 *.exe
 *.test
