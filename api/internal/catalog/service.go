@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -12,13 +13,14 @@ import (
 type Service struct {
 	repo  Repository
 	newID func() (string, error) // replaceable in tests
+	now   func() time.Time       // replaceable in tests
 }
 
 // NewService takes its dependency explicitly (constructor injection).
 // No DI container needed: this is plain Go.
 // repo is where products are stored. It returns a ready-to-use Service.
 func NewService(repo Repository) *Service {
-	return &Service{repo: repo, newID: newID}
+	return &Service{repo: repo, newID: newID, now: time.Now}
 }
 
 // GetProduct returns one product. Errors are wrapped with %w so callers
@@ -120,6 +122,19 @@ type NewProduct struct {
 // in is trimmed before validation. Errors are a *ValidationError, a failure to
 // generate the ID, or the wrapped Repository error; nothing is stored then.
 func (s *Service) AddProduct(ctx context.Context, in NewProduct) (Product, error) {
+	p, err := s.prepare(in)
+	if err != nil {
+		return Product{}, err
+	}
+	if err := s.repo.Save(ctx, p); err != nil {
+		return Product{}, fmt.Errorf("add product: %w", err)
+	}
+	return p, nil
+}
+
+// prepare trims and validates in and gives it a fresh ID. It returns the
+// product ready to store, a *ValidationError, or the ID generator's error.
+func (s *Service) prepare(in NewProduct) (Product, error) {
 	p := Product{
 		Name:        strings.TrimSpace(in.Name),
 		Description: strings.TrimSpace(in.Description),
@@ -134,8 +149,5 @@ func (s *Service) AddProduct(ctx context.Context, in NewProduct) (Product, error
 		return Product{}, err
 	}
 	p.ID = id
-	if err := s.repo.Save(ctx, p); err != nil {
-		return Product{}, fmt.Errorf("add product: %w", err)
-	}
 	return p, nil
 }

@@ -17,6 +17,7 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **Repository** | Storage interface, declared by its user (`catalog`, `auth`) |
 | **Page / cursor** | One page of search results / an opaque bookmark for the next page |
 | **Problem** | The RFC 9457 error format |
+| **Idempotency key** | A client-chosen value that makes a repeated creation return the first result; scoped to one user |
 | **User** | A person who can log in: ID, Email, PasswordHash |
 | **Session** | One login: the SHA-256 of a token, the user, an expiry |
 | **Session token** | 256 random bits held only by the client, in the session cookie |
@@ -32,6 +33,7 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - Price > 0 and at most 100,000,000 satang; Stock ≥ 0, with no maximum yet.
 - The server assigns IDs (`p_` + 128 random bits). Clients cannot choose them.
 - `Save` is an upsert.
+- An idempotency key is 1–255 visible ASCII characters, optional, and replayed for 24 hours. The product and the key are stored in one atomic step; only successes are kept. The same key with different values is refused.
 - Reserving stock is one atomic step in the Repository (never `Get` then `Save`); a failed reservation changes nothing.
 - Search results are ordered by ID. The `in_stock` filter is applied before the limit.
 - Search is case-insensitive over name and description. `%`, `_` and `\` are ordinary characters.

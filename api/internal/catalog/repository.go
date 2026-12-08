@@ -25,6 +25,12 @@ type Repository interface {
 	// ReserveMany reserves every item or none of them. It returns ErrNotFound
 	// or ErrInsufficientStock and then no stock has changed.
 	ReserveMany(ctx context.Context, items []Reservation) error
+	// CreateOnce stores p and remembers k, in ONE atomic step. While k is live
+	// (before its ExpiresAt) a call with the same Owner and Key stores nothing
+	// and returns the product as it was first stored, or
+	// ErrIdempotencyKeyReused if the Fingerprint differs. Concurrent calls
+	// with one key store one product. A failed call remembers nothing.
+	CreateOnce(ctx context.Context, p Product, k IdempotencyKey) (Product, error)
 }
 
 // Reservation asks for Qty units of one product.
