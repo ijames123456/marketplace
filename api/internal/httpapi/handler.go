@@ -228,7 +228,7 @@ func (h *handler) createProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 // publicFieldName maps domain field names to the names clients actually send.
-var publicFieldName = map[string]string{"price": "price_satang"}
+var publicFieldName = map[string]string{"price": "price_satang", "query": "q"}
 
 // ---- error -> HTTP mapping --------------------------------------------------
 
