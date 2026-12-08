@@ -1,4 +1,4 @@
-package httpapi
+package httpx
 
 import (
 	"encoding/json"
@@ -10,10 +10,10 @@ import (
 	"strings"
 )
 
-// maxBodyBytes caps a request body. A product is a few hundred bytes; 64 KiB
+// MaxBodyBytes caps a request body. A product is a few hundred bytes; 64 KiB
 // leaves generous room (descriptions can be 2000 characters = up to 8 KB of
 // UTF-8) while stopping a client from making the server buffer gigabytes.
-const maxBodyBytes = 64 << 10
+const MaxBodyBytes = 64 << 10
 
 // bodyError is a request-body problem already translated to an HTTP status.
 // Its message is safe to show to the caller.
@@ -26,10 +26,29 @@ type bodyError struct {
 // and returns the caller-safe message.
 func (e *bodyError) Error() string { return e.msg }
 
+// ReadBody decodes the body of r into dst, a pointer, with the rules of
+// decodeJSON. It returns true on success. Otherwise it writes the problem to w
+// (500 for an error that is not a *bodyError) and returns false; the caller
+// must then stop. decodeJSON returns only *bodyError today: the 500 branch
+// guards against a future change to it.
+func (rs Responder) ReadBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	err := decodeJSON(w, r, dst)
+	if err == nil {
+		return true
+	}
+	var be *bodyError
+	if !errors.As(err, &be) {
+		rs.Error(w, r, err) // unknown failure: never carry on with a half-read body
+		return false
+	}
+	WriteProblem(w, r, be.status, be.msg, nil)
+	return false
+}
+
 // decodeJSON reads the request body into dst as strictly as it can:
 //
 //   - Content-Type must be application/json            (else 415)
-//   - at most maxBodyBytes                              (else 413)
+//   - at most MaxBodyBytes                              (else 413)
 //   - must be valid JSON of the right types             (else 400)
 //   - no unknown fields: a typo like "pirce" is an error, not silently ignored
 //   - exactly ONE JSON value: trailing data is an error
@@ -46,7 +65,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	// MaxBytesReader (not io.LimitReader): it returns a *http.MaxBytesError once
 	// the limit is crossed, and tells the server to close the connection
 	// instead of reading the rest of an oversized upload.
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
 
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()

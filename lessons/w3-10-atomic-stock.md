@@ -72,7 +72,7 @@ Service เหลือหน้าที่ตรวจ input ([reserve.go](../
 [memory.go](../api/internal/catalog/memory.go) ใช้ `mu.Lock()` ครอบ อ่าน ตรวจ และเขียน
 
 ### 4.2 PostgreSQL: คำสั่งเดียว
-[repository.go](../api/internal/postgres/repository.go):
+[products.go](../api/internal/postgres/products.go):
 
 ```sql
 UPDATE products

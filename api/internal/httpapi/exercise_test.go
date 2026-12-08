@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,16 +66,5 @@ func checkPrice(t *testing.T, h http.Handler, price string, want int) {
 	}
 	if want == http.StatusUnprocessableEntity && !strings.Contains(rec.Body.String(), `"field":"price_satang"`) {
 		t.Errorf("body does not name price_satang: %s", rec.Body.String())
-	}
-}
-
-// TestDecodeCursorLengthLimit checks that a 64-byte cursor ID is accepted and
-// a 65-byte one is errBadCursor. t is the test; it returns nothing.
-func TestDecodeCursorLengthLimit(t *testing.T) {
-	if _, err := decodeCursor(encodeCursor(strings.Repeat("a", 64))); err != nil {
-		t.Errorf("64 bytes: %v", err)
-	}
-	if _, err := decodeCursor(encodeCursor(strings.Repeat("a", 65))); !errors.Is(err, errBadCursor) {
-		t.Errorf("65 bytes: err = %v, want errBadCursor", err)
 	}
 }

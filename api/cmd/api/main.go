@@ -160,5 +160,5 @@ func openPostgresStore(ctx context.Context, logger *slog.Logger) (stores, func()
 		return stores{}, nil, err
 	}
 	logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
-	return stores{products: postgres.NewRepository(pool), users: postgres.NewAuthRepository(pool)}, pool.Close, nil
+	return stores{products: postgres.NewProductRepository(pool), users: postgres.NewAuthRepository(pool)}, pool.Close, nil
 }

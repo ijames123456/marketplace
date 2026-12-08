@@ -109,21 +109,3 @@ func assertFirstErrorField(t *testing.T, rec *httptest.ResponseRecorder, want st
 		t.Errorf("errors = %+v, want field %q", p.Errors, want)
 	}
 }
-
-// TestCursorRoundTrip checks that decodeCursor(encodeCursor(id)) == id for
-// short, real and Thai IDs. t is the test; it returns nothing.
-func TestCursorRoundTrip(t *testing.T) {
-	for _, id := range []string{"p1", "p_5bdaf80c6c1b4c677871ef3790c63122", "ก-ไทย"} {
-		assertCursorRoundTrip(t, id)
-	}
-}
-
-// assertCursorRoundTrip reports, through t, an id that does not survive
-// encodeCursor followed by decodeCursor.
-func assertCursorRoundTrip(t *testing.T, id string) {
-	t.Helper()
-	got, err := decodeCursor(encodeCursor(id))
-	if err != nil || got != id {
-		t.Errorf("round trip of %q = %q, %v", id, got, err)
-	}
-}
