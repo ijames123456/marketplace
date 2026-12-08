@@ -38,11 +38,11 @@ test("a new search replaces the results and sends q", async () => {
   expect(lastUrl.searchParams.get("q")).toBe("หูฟัง &");
 });
 
-test("shows the Problem Details message and can retry", async () => {
+test("shows a server error and can retry", async () => {
   let fail = true;
   stubFetch(() => (fail ? reply({ detail: "try later" }, 503) : reply({ items: [], next_cursor: null })));
   renderApp();
-  expect((await screen.findByRole("alert")).textContent).toContain("try later");
+  expect((await screen.findByRole("alert")).textContent).toContain("ระบบขัดข้อง");
 
   fail = false;
   fireEvent.click(screen.getByText("ลองใหม่"));
@@ -89,7 +89,7 @@ test("a server error on the detail page can be retried", async () => {
   let fail = true;
   stubFetch(() => (fail ? reply({ detail: "try later" }, 503) : reply(product("p1", "First"))));
   renderApp("/products/p1");
-  expect((await screen.findByRole("alert")).textContent).toContain("try later");
+  expect((await screen.findByRole("alert")).textContent).toContain("ระบบขัดข้อง");
 
   fail = false;
   fireEvent.click(screen.getByText("ลองใหม่"));
