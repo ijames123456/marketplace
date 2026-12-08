@@ -1,6 +1,6 @@
+import { Link } from "react-router";
+import { formatSatang } from "./format";
 import { useProducts } from "./useProducts";
-
-const baht = new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" });
 
 export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) {
   const { items, status, error, hasMore, loadMore, retry } = useProducts(q, inStock);
@@ -13,10 +13,13 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
         {items.map((p) => (
           // key must identify the item, not its position.
           <li key={p.id}>
-            <h2>{p.name}</h2>
+            <h2>
+              {/* <Link> is <router-link>: it changes the URL without reloading the page. */}
+              <Link to={`/products/${encodeURIComponent(p.id)}`}>{p.name}</Link>
+            </h2>
             {/* {text} is escaped by React, like {{ }} in Vue. */}
             <p>{p.description}</p>
-            <strong>{baht.format(p.price_satang / 100)}</strong>
+            <strong>{formatSatang(p.price_satang)}</strong>
             <span>{p.in_stock ? `เหลือ ${p.stock}` : "สินค้าหมด"}</span>
           </li>
         ))}

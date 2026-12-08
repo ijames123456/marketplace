@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
@@ -14,7 +15,15 @@ function stubFetch(handler: (params: URLSearchParams) => Response) {
   return mock;
 }
 
-const renderApp = () => render(<StrictMode><App /></StrictMode>);
+// MemoryRouter keeps the URL in memory, so each test picks its own start page.
+const renderApp = (path = "/") =>
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </StrictMode>,
+  );
 
 afterEach(() => {
   cleanup();
@@ -80,4 +89,54 @@ test("typing searches without pressing the button, once", async () => {
     .map((c) => new URL(c[0], "http://x").searchParams.get("q"))
     .filter(Boolean);
   expect(new Set(sent)).toEqual(new Set(["usb"]));
+});
+
+test("clicking a product opens its detail page and the link goes back", async () => {
+  const item = product("p1", "First");
+  const mock = vi.fn(async (url: string) =>
+    url.startsWith("/api/products/p1")
+      ? reply({ ...item, description: "Full details" })
+      : reply({ items: [item], next_cursor: null }),
+  );
+  vi.stubGlobal("fetch", mock);
+  renderApp();
+
+  fireEvent.click(await screen.findByRole("link", { name: "First" }));
+  await screen.findByText("Full details");
+
+  fireEvent.click(screen.getByRole("link", { name: /กลับ/ }));
+  await screen.findByLabelText("ค้นหาสินค้า");
+});
+
+test("an unknown product id says not found", async () => {
+  stubFetch(() => reply({ detail: "product not found" }, 404));
+  renderApp("/products/nope");
+  await screen.findByText("ไม่พบสินค้านี้");
+  expect(screen.queryByText("ลองใหม่")).toBeNull(); // retrying a 404 is pointless
+});
+
+test("a server error on the detail page can be retried", async () => {
+  let fail = true;
+  stubFetch(() => (fail ? reply({ detail: "try later" }, 503) : reply(product("p1", "First"))));
+  renderApp("/products/p1");
+  expect((await screen.findByRole("alert")).textContent).toContain("try later");
+
+  fail = false;
+  fireEvent.click(screen.getByText("ลองใหม่"));
+  await screen.findByRole("heading", { name: "First" });
+});
+
+test("an unknown URL shows a page-not-found message", () => {
+  renderApp("/nothing/here");
+  screen.getByText("ไม่พบหน้านี้");
+});
+
+test("the search comes from the URL", async () => {
+  const mock = stubFetch(() => reply({ items: [], next_cursor: null }));
+  renderApp("/?q=usb&in_stock=true");
+  await screen.findByText("ไม่พบสินค้า");
+
+  expect(screen.getByLabelText<HTMLInputElement>("ค้นหาสินค้า").value).toBe("usb");
+  const sent = new URL(mock.mock.lastCall![0], "http://x").searchParams;
+  expect([sent.get("q"), sent.get("in_stock")]).toEqual(["usb", "true"]);
 });

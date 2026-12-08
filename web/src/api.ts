@@ -32,6 +32,15 @@ export async function fetchProducts(query: SearchQuery, signal: AbortSignal): Pr
   return (await res.json()) as ProductPage;
 }
 
+// null means "no such product": an expected answer, not a failure to retry.
+export async function fetchProduct(id: string, signal: AbortSignal): Promise<Product | null> {
+  // The id comes from the address bar: encode it so "/" or "?" cannot change the path.
+  const res = await fetch(`/api/products/${encodeURIComponent(id)}`, { signal });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(await problemMessage(res));
+  return (await res.json()) as Product;
+}
+
 // The API answers errors as Problem Details, but a proxy in between may not.
 async function problemMessage(res: Response): Promise<string> {
   try {
