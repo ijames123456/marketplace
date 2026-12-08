@@ -14,9 +14,12 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **Stock** | Units available; never negative |
 | **In stock** | `Stock > 0`; derived, not stored |
 | **Service** | Use cases and business rules (`catalog.Service`) |
-| **Repository** | Storage interface, declared by its user (`catalog`) |
+| **Repository** | Storage interface, declared by its user (`catalog`, `auth`) |
 | **Page / cursor** | One page of search results / an opaque bookmark for the next page |
 | **Problem** | The RFC 9457 error format |
+| **User** | A person who can log in: ID, Email, PasswordHash |
+| **Session** | One login: the SHA-256 of a token, the user, an expiry |
+| **Session token** | 256 random bits held only by the client, in the session cookie |
 
 Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
 
@@ -28,12 +31,15 @@ Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define t
 - Reserving stock is one atomic step in the Repository (never `Get` then `Save`); a failed reservation changes nothing.
 - Search results are ordered by ID. The `in_stock` filter is applied before the limit.
 - Search is case-insensitive over name and description. `%`, `_` and `\` are ordinary characters.
+- Emails are trimmed and lower-cased, unique, and at most 254 characters. Passwords are 15–128 characters, stored only as argon2id hashes.
+- A session lasts 7 days from login; only the token's hash is stored. An unknown email and a wrong password look the same to the caller.
 
 ## Layer boundaries
 
 | Package (under `api/`) | Owns | Must not |
 |---|---|---|
 | `internal/catalog` | Domain, validation, use cases | Know about HTTP or the database |
+| `internal/auth` | Users, passwords, sessions | Know about HTTP, cookies, the database or the catalog |
 | `internal/httpapi` | HTTP ↔ Service translation, error → status | Hold business rules |
 | `internal/postgres` | SQL, and mapping driver errors to domain errors | Expose pgx types to Service or handlers |
 | `cmd/api` | Wiring, timeouts, graceful shutdown | |
@@ -41,7 +47,7 @@ Cart, Order, Payment, Approval and Agent Token are not in the code yet. Define t
 A new adapter (such as MCP) calls the Service, never the Repository or the database directly.
 
 ## Planned direction (not built)
-- Humans use a session cookie; agents use a scoped token (awaiting approval).
+- Agents use a scoped token (awaiting approval). Humans already use a session cookie.
 - The MCP server is written in Go (awaiting approval).
 - Payment uses a sandbox only; never real money.
 - The LLM provider is not chosen yet.

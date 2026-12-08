@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/catalog/repotest"
 )
@@ -27,10 +29,10 @@ func testDSN(t *testing.T) string {
 	return dsn
 }
 
-// newTestRepo returns a repository over an EMPTY products table. It stops t
-// with Fatal if the database cannot be reached, is not a *_test database, or
-// has no products table. The pool is closed when t ends.
-func newTestRepo(t *testing.T) *Repository {
+// newTestPool opens the test database. It stops t with Fatal if the database
+// cannot be reached or its name does not end in _test, because callers delete
+// every row. It returns the pool, which is closed when t ends.
+func newTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	ctx := context.Background()
 
@@ -40,8 +42,6 @@ func newTestRepo(t *testing.T) *Repository {
 	}
 	t.Cleanup(pool.Close)
 
-	// The next statement deletes every row. Refuse to run it anywhere except
-	// a database whose name says it is for tests.
 	var db string
 	if err := pool.QueryRow(ctx, "SELECT current_database()").Scan(&db); err != nil {
 		t.Fatalf("current_database: %v", err)
@@ -49,13 +49,26 @@ func newTestRepo(t *testing.T) *Repository {
 	if !strings.HasSuffix(db, "_test") {
 		t.Fatalf("refusing to TRUNCATE database %q: its name must end with _test", db)
 	}
-	if _, err := pool.Exec(ctx, "TRUNCATE products"); err != nil {
+	return pool
+}
+
+// truncate runs the TRUNCATE statement sql on pool, or stops t with Fatal.
+func truncate(t *testing.T, pool *pgxpool.Pool, sql string) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), sql); err != nil {
 		t.Fatalf("truncate (did you run scripts/migrate.sh on this database?): %v", err)
 	}
+}
+
+// newTestRepo returns a repository over an EMPTY products table.
+func newTestRepo(t *testing.T) *Repository {
+	t.Helper()
+	pool := newTestPool(t)
+	truncate(t, pool, "TRUNCATE products")
 	return NewRepository(pool)
 }
 
-// Do not use t.Parallel() in this package: all tests share one table.
+// Do not use t.Parallel() in this package: all tests share the same tables.
 
 // TestRepositoryContract runs the repotest suite against PostgreSQL, with an
 // empty table per subtest. t is the test; it returns nothing.

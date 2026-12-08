@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/pb33f/libopenapi"
 	validator "github.com/pb33f/libopenapi-validator"
@@ -79,6 +80,37 @@ func (s stubRepo) Search(ctx context.Context, _ catalog.SearchParams) ([]catalog
 // Save ignores the product and returns the error from s.fail(ctx).
 func (s stubRepo) Save(ctx context.Context, _ catalog.Product) error { return s.fail(ctx) }
 
+// stubAuthRepo is stubRepo for users and sessions.
+type stubAuthRepo struct {
+	auth.Repository
+	fail func(context.Context) error
+}
+
+// CreateUser returns the error from s.fail(ctx).
+func (s stubAuthRepo) CreateUser(ctx context.Context, _ auth.User) error { return s.fail(ctx) }
+
+// UserByEmail returns the error from s.fail(ctx).
+func (s stubAuthRepo) UserByEmail(ctx context.Context, _ string) (auth.User, error) {
+	return auth.User{}, s.fail(ctx)
+}
+
+// UserBySession returns the error from s.fail(ctx).
+func (s stubAuthRepo) UserBySession(ctx context.Context, _ []byte, _ time.Time) (auth.User, error) {
+	return auth.User{}, s.fail(ctx)
+}
+
+// DeleteSession returns the error from s.fail(ctx).
+func (s stubAuthRepo) DeleteSession(ctx context.Context, _ []byte) error { return s.fail(ctx) }
+
+// failDown returns the error of storage that is down.
+func failDown(context.Context) error { return errors.New("down") }
+
+// failHang waits for the request deadline and returns its error.
+func failHang(ctx context.Context) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
 // contractCase is one request of TestResponsesMatchOpenAPI.
 type contractCase struct {
 	name        string
@@ -88,6 +120,8 @@ type contractCase struct {
 	contentType string
 	body        string
 	want        int
+	cookie      *http.Cookie // nil: not logged in
+	fetchSite   string       // Sec-Fetch-Site, as a browser would send it
 }
 
 // TestResponsesMatchOpenAPI sends one request per documented status, checks
@@ -103,15 +137,19 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	const jsonType = "application/json"
 	const valid = `{"name":"x","price_satang":1}`
 
-	down, _ := newHandler(stubRepo{fail: func(context.Context) error {
-		return errors.New("down")
-	}}, time.Second)
+	down, _ := newHandler(stubRepo{fail: failDown}, time.Second)
 	// hang waits for the request deadline, so 503 is guaranteed. A tiny timeout
 	// on a fast repository is not: the work can finish before the timer fires.
-	hang, _ := newHandler(stubRepo{fail: func(ctx context.Context) error {
-		<-ctx.Done()
-		return ctx.Err()
-	}}, 10*time.Millisecond)
+	hang, _ := newHandler(stubRepo{fail: failHang}, 10*time.Millisecond)
+	authDown, _ := newHandlerWith(seededRepo(), stubAuthRepo{fail: failDown}, time.Second)
+	authHang, _ := newHandlerWith(seededRepo(), stubAuthRepo{fail: failHang}, 10*time.Millisecond)
+
+	// Made before the table: the rows below need a user that already exists.
+	cookie := loginCookie(t, ok)
+	anyCookie := &http.Cookie{Name: sessionCookie, Value: "x"}
+	const newUser = `{"email":"new@example.com","password":"correct horse battery staple"}`
+	const wrong = `{"email":"somchai@example.com","password":"wrong password entirely"}`
+	huge := `{"email":"` + strings.Repeat("a", 70_000) + `"}`
 
 	// covered records every "METHOD /path status" that a case really produced.
 	covered := map[string]bool{}
@@ -119,30 +157,66 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	// (/products/p1). A ServeMux with the same patterns translates between them.
 	// Its handlers are never called.
 	routes := http.NewServeMux()
-	for _, p := range []string{"GET /healthz", "GET /products", "POST /products", "GET /products/{id}"} {
+	for _, p := range []string{
+		"GET /healthz", "GET /products", "POST /products", "GET /products/{id}",
+		"POST /users", "POST /sessions", "DELETE /sessions/current", "GET /me",
+	} {
 		routes.Handle(p, http.NotFoundHandler())
 	}
 	tests := []contractCase{
-		{"health", ok, "GET", "/healthz", "", "", 200},
-		{"list", ok, "GET", "/products", "", "", 200},
-		{"list with a next page", ok, "GET", "/products?limit=1", "", "", 200},
-		{"list with no match", ok, "GET", "/products?q=laptop", "", "", 200},
-		{"list bad in_stock", ok, "GET", "/products?in_stock=maybe", "", "", 400},
-		{"list bad limit", ok, "GET", "/products?limit=0", "", "", 422},
-		{"list too slow", slow, "GET", "/products", "", "", 503},
-		{"get", ok, "GET", "/products/p1", "", "", 200},
-		{"get unknown", ok, "GET", "/products/nope", "", "", 404},
-		{"get with broken storage", broken, "GET", "/products/p1", "", "", 500},
-		{"list with broken storage", down, "GET", "/products", "", "", 500},
-		{"create with broken storage", down, "POST", "/products", jsonType, valid, 500},
-		{"create too slow", hang, "POST", "/products", jsonType, valid, 503},
-		{"get too slow", hang, "GET", "/products/p1", "", "", 503},
-		{"create", ok, "POST", "/products", jsonType, `{"name":"x","price_satang":1}`, 201},
-		{"create malformed", ok, "POST", "/products", jsonType, `{`, 400},
-		{"create too large", ok, "POST", "/products", jsonType, `{"name":"` + strings.Repeat("a", 70_000) + `"}`, 413},
-		{"create wrong type", ok, "POST", "/products", "text/plain", `x`, 415},
-		{"create invalid", ok, "POST", "/products", jsonType, `{"name":"","price_satang":0}`, 422},
+		{name: "health", handler: ok, method: "GET", target: "/healthz", want: 200},
+		{name: "list", handler: ok, method: "GET", target: "/products", want: 200},
+		{name: "list with a next page", handler: ok, method: "GET", target: "/products?limit=1", want: 200},
+		{name: "list with no match", handler: ok, method: "GET", target: "/products?q=laptop", want: 200},
+		{name: "list bad in_stock", handler: ok, method: "GET", target: "/products?in_stock=maybe", want: 400},
+		{name: "list bad limit", handler: ok, method: "GET", target: "/products?limit=0", want: 422},
+		{name: "list too slow", handler: slow, method: "GET", target: "/products", want: 503},
+		{name: "get", handler: ok, method: "GET", target: "/products/p1", want: 200},
+		{name: "get unknown", handler: ok, method: "GET", target: "/products/nope", want: 404},
+		{name: "get with broken storage", handler: broken, method: "GET", target: "/products/p1", want: 500},
+		{name: "list with broken storage", handler: down, method: "GET", target: "/products", want: 500},
+		{name: "create with broken storage", handler: down, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 500},
+		{name: "create too slow", handler: hang, method: "POST", target: "/products", contentType: jsonType, body: valid, want: 503},
+		{name: "get too slow", handler: hang, method: "GET", target: "/products/p1", want: 503},
+		{name: "create", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"x","price_satang":1}`, want: 201},
+		{name: "create malformed", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{`, want: 400},
+		{name: "create too large", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"` + strings.Repeat("a", 70_000) + `"}`, want: 413},
+		{name: "create wrong type", handler: ok, method: "POST", target: "/products", contentType: "text/plain", body: `x`, want: 415},
+		{name: "create invalid", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: `{"name":"","price_satang":0}`, want: 422},
 	}
+	tests = append(tests,
+		contractCase{name: "create cross-site", handler: ok, method: "POST", target: "/products", contentType: jsonType, body: valid, fetchSite: "cross-site", want: 403},
+
+		contractCase{name: "register", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: newUser, want: 201},
+		contractCase{name: "register malformed", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: `{`, want: 400},
+		contractCase{name: "register cross-site", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: newUser, fetchSite: "cross-site", want: 403},
+		contractCase{name: "register taken email", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: credentials, want: 409},
+		contractCase{name: "register too large", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: huge, want: 413},
+		contractCase{name: "register wrong type", handler: ok, method: "POST", target: "/users", contentType: "text/plain", body: `x`, want: 415},
+		contractCase{name: "register invalid", handler: ok, method: "POST", target: "/users", contentType: jsonType, body: `{"email":"x","password":"y"}`, want: 422},
+		contractCase{name: "register broken storage", handler: authDown, method: "POST", target: "/users", contentType: jsonType, body: newUser, want: 500},
+		contractCase{name: "register too slow", handler: authHang, method: "POST", target: "/users", contentType: jsonType, body: newUser, want: 503},
+
+		contractCase{name: "login", handler: ok, method: "POST", target: "/sessions", contentType: jsonType, body: credentials, want: 201},
+		contractCase{name: "login malformed", handler: ok, method: "POST", target: "/sessions", contentType: jsonType, body: `{`, want: 400},
+		contractCase{name: "login wrong password", handler: ok, method: "POST", target: "/sessions", contentType: jsonType, body: wrong, want: 401},
+		contractCase{name: "login cross-site", handler: ok, method: "POST", target: "/sessions", contentType: jsonType, body: credentials, fetchSite: "cross-site", want: 403},
+		contractCase{name: "login too large", handler: ok, method: "POST", target: "/sessions", contentType: jsonType, body: huge, want: 413},
+		contractCase{name: "login wrong type", handler: ok, method: "POST", target: "/sessions", contentType: "text/plain", body: `x`, want: 415},
+		contractCase{name: "login broken storage", handler: authDown, method: "POST", target: "/sessions", contentType: jsonType, body: credentials, want: 500},
+		contractCase{name: "login too slow", handler: authHang, method: "POST", target: "/sessions", contentType: jsonType, body: credentials, want: 503},
+
+		contractCase{name: "me", handler: ok, method: "GET", target: "/me", cookie: cookie, want: 200},
+		contractCase{name: "me without cookie", handler: ok, method: "GET", target: "/me", want: 401},
+		contractCase{name: "me broken storage", handler: authDown, method: "GET", target: "/me", cookie: anyCookie, want: 500},
+		contractCase{name: "me too slow", handler: authHang, method: "GET", target: "/me", cookie: anyCookie, want: 503},
+
+		// Last: it ends the session that "me" uses.
+		contractCase{name: "logout cross-site", handler: ok, method: "DELETE", target: "/sessions/current", cookie: cookie, fetchSite: "cross-site", want: 403},
+		contractCase{name: "logout broken storage", handler: authDown, method: "DELETE", target: "/sessions/current", cookie: anyCookie, want: 500},
+		contractCase{name: "logout too slow", handler: authHang, method: "DELETE", target: "/sessions/current", cookie: anyCookie, want: 503},
+		contractCase{name: "logout", handler: ok, method: "DELETE", target: "/sessions/current", cookie: cookie, want: 204},
+	)
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) { runContractCase(t, v, routes, covered, tc) })
@@ -161,6 +235,12 @@ func runContractCase(t *testing.T, v validator.Validator, routes *http.ServeMux,
 	req := httptest.NewRequest(tc.method, tc.target, strings.NewReader(tc.body))
 	if tc.contentType != "" {
 		req.Header.Set("Content-Type", tc.contentType)
+	}
+	if tc.cookie != nil {
+		req.AddCookie(tc.cookie)
+	}
+	if tc.fetchSite != "" {
+		req.Header.Set("Sec-Fetch-Site", tc.fetchSite)
 	}
 	rec := httptest.NewRecorder()
 	tc.handler.ServeHTTP(rec, req)

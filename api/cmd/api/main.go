@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/httpapi"
 	"github.com/ijames123456/marketplace/api/internal/postgres"
@@ -35,7 +36,7 @@ func main() {
 // shutting down gracefully.
 func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
-	store := flag.String("store", "memory", `where products live: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
+	store := flag.String("store", "memory", `where data lives: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -46,7 +47,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	repo, closeStore, err := openStore(ctx, *store, logger)
+	data, closeStore, err := openStore(ctx, *store, logger)
 	if err != nil {
 		return err
 	}
@@ -57,11 +58,15 @@ func run() error {
 
 	// This is the ONLY place that knows which Repository is in use. Service
 	// and the HTTP handlers are identical for memory and PostgreSQL.
-	svc := catalog.NewService(repo)
+	svc := catalog.NewService(data.products)
+	authSvc, err := auth.NewService(data.users, auth.DefaultHashParams)
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:    *addr,
-		Handler: httpapi.NewHandler(svc, logger, 5*time.Second),
+		Handler: httpapi.NewHandler(svc, authSvc, logger, 5*time.Second),
 		// The zero value of http.Server has NO timeouts: one slow or malicious
 		// client could hold a connection open forever.
 		ReadHeaderTimeout: 5 * time.Second,
@@ -95,50 +100,58 @@ func run() error {
 	return nil
 }
 
-// openStore builds the Repository chosen by the -store flag. The returned
+// stores holds the repositories of one storage backend.
+type stores struct {
+	products catalog.Repository
+	users    auth.Repository
+}
+
+// openStore builds the repositories chosen by the -store flag. The returned
 // function releases its resources (it is a no-op for the memory store).
 //
 // kind is the flag value ("memory" or "postgres"); ctx bounds the database
 // connection attempt; logger reports which store is in use. It returns the
-// Repository, its close function, and an error for an unknown kind or a failed
+// repositories, their close function, and an error for an unknown kind or a failed
 // connection.
-func openStore(ctx context.Context, kind string, logger *slog.Logger) (catalog.Repository, func(), error) {
+func openStore(ctx context.Context, kind string, logger *slog.Logger) (stores, func(), error) {
 	switch kind {
 	case "memory":
 		return openMemoryStore(logger), func() {}, nil
 	case "postgres":
 		return openPostgresStore(ctx, logger)
 	default:
-		return nil, nil, fmt.Errorf("unknown -store %q (want memory or postgres)", kind)
+		return stores{}, nil, fmt.Errorf("unknown -store %q (want memory or postgres)", kind)
 	}
 }
 
-// openMemoryStore returns a MemoryRepository filled with three demo products.
+// openMemoryStore returns memory repositories with three demo products and no
+// users.
 // logger receives a warning, because the data is lost when the process exits.
-func openMemoryStore(logger *slog.Logger) catalog.Repository {
+func openMemoryStore(logger *slog.Logger) stores {
 	logger.Warn("using the in-memory store: data is lost when the process exits")
-	return catalog.NewMemoryRepository(
+	products := catalog.NewMemoryRepository(
 		catalog.Product{ID: "p1", Name: "Wireless Headphones", Description: "Bluetooth, noise cancelling", Price: 189000, Stock: 5},
 		catalog.Product{ID: "p2", Name: "Wired Earbuds", Description: "3.5mm jack", Price: 29000, Stock: 0},
 		catalog.Product{ID: "p3", Name: "USB-C Charger", Description: "65W fast charging", Price: 99000, Stock: 12},
 	)
+	return stores{products: products, users: auth.NewMemoryRepository()}
 }
 
 // openPostgresStore connects to the database named by DATABASE_URL. ctx bounds
 // the connection attempt; logger records success (never the DSN). It returns
-// the Repository and pool.Close as its close function, or an error when the
+// the repositories and pool.Close as its close function, or an error when the
 // variable is missing or the database is unreachable.
-func openPostgresStore(ctx context.Context, logger *slog.Logger) (catalog.Repository, func(), error) {
+func openPostgresStore(ctx context.Context, logger *slog.Logger) (stores, func(), error) {
 	// Explicit on purpose: silently falling back to memory when the variable
 	// is missing would hide a misconfiguration in production.
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		return nil, nil, errors.New("-store=postgres needs the DATABASE_URL environment variable")
+		return stores{}, nil, errors.New("-store=postgres needs the DATABASE_URL environment variable")
 	}
 	pool, err := postgres.Open(ctx, dsn)
 	if err != nil {
-		return nil, nil, err
+		return stores{}, nil, err
 	}
 	logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
-	return postgres.NewRepository(pool), pool.Close, nil
+	return stores{products: postgres.NewRepository(pool), users: postgres.NewAuthRepository(pool)}, pool.Close, nil
 }

@@ -8,8 +8,10 @@ info:
   description: >
     Product catalog. All prices are integers in satang (1 baht = 100 satang).
     Every error response is RFC 9457 Problem Details (application/problem+json).
-    WARNING: this early version has NO authentication. Do not expose it to
-    the internet.
+    Login uses a session cookie. Unsafe requests (such as POST and DELETE) that a
+    browser sends from another origin are rejected with 403.
+    WARNING: POST /products does not require a login yet and there is no rate
+    limit. Do not expose this version to the internet.
 servers:
   - url: http://localhost:8080
 paths:
@@ -94,6 +96,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Product" }
         "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "415": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
@@ -117,8 +120,117 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /users:
+    post:
+      operationId: registerUser
+      summary: Create a user
+      description: >
+        The email is trimmed and lower-cased. Registering does not log in:
+        call POST /sessions next.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /sessions:
+    post:
+      operationId: logIn
+      summary: Log in
+      description: An unknown email and a wrong password give the same 401.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "201":
+          description: Logged in. The session token is in the cookie only.
+          headers:
+            Set-Cookie:
+              description: "__Host-session=...; Path=/; HttpOnly; Secure; SameSite=Lax"
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /sessions/current:
+    delete:
+      operationId: logOut
+      summary: Log out
+      description: Succeeds also when there is no session.
+      responses:
+        "204":
+          description: The session is gone and the cookie is deleted.
+          headers:
+            Set-Cookie:
+              description: The same cookie with Max-Age=0.
+              schema: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /me:
+    get:
+      operationId: getCurrentUser
+      summary: The logged-in user
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The user who owns the session.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: __Host-session
   schemas:
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email]
+      properties:
+        id: { type: string }
+        email: { type: string }
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 15, maxLength: 128 }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
     Product:
       type: object
       required: [id, name, description, price_satang, stock, in_stock]
