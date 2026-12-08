@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { Route, Routes, useSearchParams } from "react-router";
 import { ProductDetailPage } from "./ProductDetail";
 import { ProductResults } from "./ProductResults";
@@ -39,17 +39,21 @@ function ProductListPage() {
    * @param value - the new value; "" removes the parameter
    */
   function setParam(name: string, value: string) {
-    // The updater form reads the latest URL. The debounce timer holds an old
-    // render's closure, which could otherwise undo a checkbox ticked meanwhile.
+    // Unlike a useState updater, "old" here is not the newest value: it is the URL
+    // of the render that created this setParams.
     setParams(
       (old) => withParam(old, name, value),
       { replace: true }, // typing must not fill the history
     );
   }
 
+  // The timer must call the newest setParam. One captured when the timer started
+  // would undo a checkbox ticked meanwhile. useEffectEvent always sees the last render.
+  const searchDraft = useEffectEvent(() => setParam("q", draft.trim()));
+
   // Debounce: every keystroke cancels the previous timer, so only a 300 ms pause searches.
   useEffect(() => {
-    const timer = setTimeout(() => setParam("q", draft.trim()), 300);
+    const timer = setTimeout(() => searchDraft(), 300);
     return () => clearTimeout(timer);
   }, [draft]);
 

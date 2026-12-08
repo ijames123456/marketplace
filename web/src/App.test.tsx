@@ -162,3 +162,33 @@ test("the search comes from the URL", async () => {
   const sent = new URL(mock.mock.lastCall![0], "http://x").searchParams;
   expect([sent.get("q"), sent.get("in_stock")]).toEqual(["usb", "true"]);
 });
+
+test("a checkbox ticked while the debounce is waiting stays ticked", async () => {
+  const mock = stubFetch(() => reply({ items: [], next_cursor: null }));
+  renderApp();
+  await screen.findByText("ไม่พบสินค้า");
+
+  fireEvent.change(screen.getByLabelText("ค้นหาสินค้า"), { target: { value: "usb" } });
+  fireEvent.click(screen.getByRole("checkbox")); // before the 300 ms pause ends
+
+  await vi.waitFor(() => expect(new URL(mock.mock.lastCall![0], "http://x").searchParams.get("q")).toBe("usb"));
+  expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+  expect(new URL(mock.mock.lastCall![0], "http://x").searchParams.get("in_stock")).toBe("true");
+});
+
+test("the link back from a product keeps the search", async () => {
+  const item = product("p1", "First");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url.startsWith("/api/products/p1") ? reply(item) : reply({ items: [item], next_cursor: null }),
+    ),
+  );
+  renderApp("/?q=usb&in_stock=true");
+
+  fireEvent.click(await screen.findByRole("link", { name: "First" }));
+  fireEvent.click(await screen.findByRole("link", { name: /กลับ/ }));
+
+  expect(screen.getByLabelText<HTMLInputElement>("ค้นหาสินค้า").value).toBe("usb");
+  expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+});

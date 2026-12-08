@@ -38,8 +38,8 @@
 | UCP | 2026-01-11 | 2026-12-01 | https://developers.googleblog.com/en/under-the-hood-universal-commerce-protocol-ucp/ |
 | AP2 | v0.2 | 2026-12-01 | https://ap2-protocol.org/ap2/specification/ |
 | PostgreSQL | 19.0 GA (2026-11-19); 18.7; 16.x (ทดสอบ 16.15, ซัพพอร์ตถึง 2028-11-09) | 2026-12-04 | https://www.postgresql.org/support/versioning |
-| pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.7 | 2026-12-08 | api/go.mod |
-| Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.25; go.mod = 1.25.7 | 2026-12-08 | เครื่องผู้เรียน |
+| pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.7; toolchain = go1.26.11 | 2026-12-08 | api/go.mod |
+| Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.26 (ก่อนหน้านี้ใช้ 1.25); go.mod = 1.25.7, toolchain go1.26.11 (CI ใช้ตัวนี้) | 2026-12-08 | เครื่องผู้เรียน |
 
 ## Done
 - [x] รีวิวและปรับชุด Prompt เป็น v2
@@ -73,8 +73,8 @@
 - [x] บทที่ 8 contract test (lessons/w2-08-openapi-contract-test.md): httpapi/contract_test.go; openapi.yaml เพิ่ม 500/503; เอกสารผ่านตัวตรวจ OpenAPI ของ libopenapi-validator แล้ว — gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 - [x] บทที่ 9 React Router (lessons/w2-09-react-router-product-detail.md): route /products/:id — npm test 8 กรณีและ build ผ่าน; ดู 4 URL กับ Go API ใน Edge headless (การคลิกและ Back ในเบราว์เซอร์ยังไม่ได้ลอง)
-
-- [x] CI: .github/workflows/ci.yml (api: gofmt, vet, migrate, test -race กับ PostgreSQL 16; web: npm ci, test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; **ยังไม่ได้รันบน GitHub Actions**
+- [x] CI: .github/workflows/ci.yml (api: gofmt, vet, migrate, test -race กับ PostgreSQL 16; web: npm ci, test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; รันผ่านบน GitHub Actions ใน PR #3
+- [x] Security: .github/workflows/security.yml (govulncheck, npm audit, gitleaks; รันซ้ำทุกวันจันทร์); ปัก `toolchain go1.26.11` เพราะ go1.25.7 มีช่องโหว่ stdlib; ไม่ใส่ CodeQL/dependency review (repo เป็น private ต้องใช้แพลนเสียเงิน)
 
 - [x] บทที่ 10 ตัดสต็อกแบบ atomic (lessons/w3-10-atomic-stock.md): Repository.ReserveStock (breaking change ของ interface) + contract test พร้อมกัน — gofmt, vet, test, integration test `-count=10` และ `-race -count=3` (docker + ฐานข้อมูล) ผ่าน
 - [x] Refactor ตามกฎใหม่ใน CLAUDE.md (doc comment ทุกฟังก์ชัน + ห้าม nesting) ทั้ง api/ และ web/src (เพิ่ม web/src/abortable.ts) — ไม่เปลี่ยนพฤติกรรม: gofmt, vet, test, integration (DB_PORT 5433, `-count=10`), `-race -count=3` (docker + ฐานข้อมูล), npm test 9 กรณีและ build ผ่าน; ชื่อ test/subtest ตรงกับก่อน refactor ครบ 158 (+58 integration); โค้ดที่ยกมาในบทที่ 1, 2, 3, 5, 8, 9, 10 ยังเป็นแบบเก่า
@@ -82,6 +82,7 @@
 ## In Progress
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
+- [x] แก้ผล code review ของบทที่ 9: checkbox หลุดระหว่าง debounce (useEffectEvent), ลิงก์กลับเก็บคำค้นไว้, README ต้องใช้ Node 22.22, PROJECT_STATE เป็น LF — npm test 11 กรณีและ build ผ่าน; ยังไม่ได้ลองในเบราว์เซอร์
 - [x] Exercise บทที่ 8 (ทุก status ใน openapi.yaml ต้องมี test) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, test และ `-race -count=3` (docker) ผ่าน
 - [x] Exercise บทที่ 7 (debounce 300 ms) — Claude ใส่ใน web/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); test 4 กรณีและ build ผ่าน
 - [x] Exercise บทที่ 1, 2, 4, 5 — Claude ใส่ใน api/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
@@ -97,7 +98,7 @@
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
-- เครื่องผู้เรียน (Windows) ไม่มี gcc → `go test -race` และ `scripts/verify.sh` ล้มที่ขั้น -race; รันในคอนเทนเนอร์ golang:1.25 แทน หรือติดตั้ง gcc
+- เครื่องผู้เรียน (Windows) ไม่มี gcc → `go test -race` และ `scripts/verify.sh` ล้มที่ขั้น -race; รันในคอนเทนเนอร์ golang:1.26 แทน หรือติดตั้ง gcc
 - พอร์ต 5432 บนเครื่องผู้เรียนถูก testpro-poc-db-1 ใช้ → รันด้วย `DB_PORT=5433 docker compose up -d db` และใช้ 5433 ใน DATABASE_URL
 - ยังไม่ยืนยันว่า error ของ pgx ไม่เปิดเผยรหัสผ่านใน DSN
 - ILIKE กับตัวอักษรนอก ASCII ขึ้นกับ locale ของ DB
@@ -135,6 +136,7 @@
 | lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
 | lessons/w2-09-react-router-product-detail.md | บทที่ 9 |
 | .github/workflows/ci.yml | GitHub Actions: ตรวจ api/ และ web/ เมื่อมี PR หรือ push เข้า main |
+| .github/workflows/security.yml | ตรวจช่องโหว่ dependency/stdlib และ secret ที่หลุดใน git |
 | lessons/w3-10-atomic-stock.md | บทที่ 10 |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
