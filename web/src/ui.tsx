@@ -60,7 +60,9 @@ export function LoadError({ error, onRetry }: { error: string; onRetry: () => vo
   return (
     <div role="alert" className={`${alertBox} mt-4 flex flex-wrap items-center justify-between gap-3`}>
       <p>โหลดไม่สำเร็จ: {error}</p>
-      <button onClick={onRetry} className={outlineButton}>ลองใหม่</button>
+      <button onClick={onRetry} className={outlineButton}>
+        ลองใหม่
+      </button>
     </div>
   );
 }
@@ -71,5 +73,7 @@ export function LoadError({ error, onRetry }: { error: string; onRetry: () => vo
  * @returns a centered box
  */
 export function Notice({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-dashed border-stone-300 p-8 text-center text-stone-600">{children}</div>;
+  return (
+    <div className="rounded-xl border border-dashed border-stone-300 p-8 text-center text-stone-600">{children}</div>
+  );
 }

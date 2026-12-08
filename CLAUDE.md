@@ -24,7 +24,7 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
   - Run `scripts/*.sh` with Git Bash, not the WSL `bash`.
 
 ## Commands (in `web/`)
-- `npm run lint` · `npm test` · `npm run build` (includes the type check)
+- `npm run lint` · `npm run format:check` (`npm run format` fixes) · `npm test` · `npm run build` (includes the type check)
 
 ## Code rules
 - A change in API behaviour must also update `openapi.yaml` (`internal/httpapi/contract_test.go` checks responses only).

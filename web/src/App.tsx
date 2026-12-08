@@ -131,9 +131,16 @@ function ProductListPage() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit" className={button}>ค้นหา</button>
+        <button type="submit" className={button}>
+          ค้นหา
+        </button>
         <label className="flex min-h-10 items-center gap-2">
-          <input className={`size-4 accent-indigo-600 ${focusRing}`} type="checkbox" checked={inStock} onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")} />
+          <input
+            className={`size-4 accent-indigo-600 ${focusRing}`}
+            type="checkbox"
+            checked={inStock}
+            onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")}
+          />
           เฉพาะที่มีของ
         </label>
       </form>

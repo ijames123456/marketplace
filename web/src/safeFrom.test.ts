@@ -1,9 +1,12 @@
 import { expect, test } from "vitest";
 import { safeFrom } from "./safeFrom";
 
-test.each(["/products/p1", "/?q=usb&in_stock=true", "/registered-items", "/products/p1#top"])("safeFrom keeps %s", (from) => {
-  expect(safeFrom(from)).toBe(from);
-});
+test.each(["/products/p1", "/?q=usb&in_stock=true", "/registered-items", "/products/p1#top"])(
+  "safeFrom keeps %s",
+  (from) => {
+    expect(safeFrom(from)).toBe(from);
+  },
+);
 
 // Each of these either leaves the site, loops back to a form, or is not a path.
 // A browser drops tabs and newlines from a URL and reads "\" as "/".

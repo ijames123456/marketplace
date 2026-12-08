@@ -20,8 +20,12 @@ export function UserMenu() {
       return (
         <nav aria-label="บัญชี" className="flex gap-4">
           {/* state travels in the history entry, not in the URL. */}
-          <Link to="/login" state={{ from: pathname + search }} className={link}>เข้าสู่ระบบ</Link>
-          <Link to="/register" className={link}>สมัครสมาชิก</Link>
+          <Link to="/login" state={{ from: pathname + search }} className={link}>
+            เข้าสู่ระบบ
+          </Link>
+          <Link to="/register" className={link}>
+            สมัครสมาชิก
+          </Link>
         </nav>
       );
     case "user":
@@ -29,8 +33,12 @@ export function UserMenu() {
     case "error":
       return (
         <div className="flex items-center gap-3">
-          <p role="alert" className="text-red-700">ตรวจสอบการเข้าสู่ระบบไม่สำเร็จ</p>
-          <button type="button" onClick={retry} className={outlineButton}>ลองใหม่</button>
+          <p role="alert" className="text-red-700">
+            ตรวจสอบการเข้าสู่ระบบไม่สำเร็จ
+          </p>
+          <button type="button" onClick={retry} className={outlineButton}>
+            ลองใหม่
+          </button>
         </div>
       );
   }
@@ -68,7 +76,11 @@ function SignedIn({ user }: { user: User }) {
       <button type="button" onClick={handleLogOut} disabled={pending} className={outlineButton}>
         {pending ? "กำลังออก…" : "ออกจากระบบ"}
       </button>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {error && (
+        <p role="alert" className="text-red-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
