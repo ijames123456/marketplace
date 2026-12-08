@@ -19,6 +19,8 @@ type problem struct {
 	RequestID string         `json:"request_id,omitempty"`
 }
 
+// fieldProblem is one entry of the "errors" extension: which field is wrong
+// and why.
 type fieldProblem struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
@@ -26,6 +28,9 @@ type fieldProblem struct {
 
 // writeProblem sends a problem response. detail must be safe to show to
 // any caller: never put internal error text in it.
+//
+// r supplies the request ID; status is the HTTP status; fields may be nil.
+// It returns nothing: the response is written to w.
 func writeProblem(w http.ResponseWriter, r *http.Request, status int, detail string, fields []fieldProblem) {
 	body, err := json.Marshal(problem{
 		Type:      "about:blank",

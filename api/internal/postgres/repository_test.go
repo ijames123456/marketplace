@@ -10,6 +10,8 @@ import (
 	"github.com/ijames123456/marketplace/api/internal/catalog/repotest"
 )
 
+// testDSN returns TEST_DATABASE_URL, or skips t when it is not set.
+//
 // These are INTEGRATION tests: they need a real PostgreSQL with migrations
 // applied. They are skipped unless TEST_DATABASE_URL is set, so a plain
 // `go test ./...` still works on a machine without a database.
@@ -25,7 +27,9 @@ func testDSN(t *testing.T) string {
 	return dsn
 }
 
-// newTestRepo returns a repository over an EMPTY products table.
+// newTestRepo returns a repository over an EMPTY products table. It stops t
+// with Fatal if the database cannot be reached, is not a *_test database, or
+// has no products table. The pool is closed when t ends.
 func newTestRepo(t *testing.T) *Repository {
 	t.Helper()
 	ctx := context.Background()
@@ -53,6 +57,9 @@ func newTestRepo(t *testing.T) *Repository {
 
 // Do not use t.Parallel() in this package: all tests share one table.
 
+// TestRepositoryContract runs the repotest suite against PostgreSQL, with an
+// empty table per subtest. t is the test; it returns nothing.
+//
 // The same suite MemoryRepository passes. If both pass, they are interchangeable.
 func TestRepositoryContract(t *testing.T) {
 	testDSN(t) // skip the whole test early, not subtest by subtest
@@ -61,11 +68,13 @@ func TestRepositoryContract(t *testing.T) {
 	})
 }
 
+// TestDatabaseRejectsInvalidData saves products that break the CHECK
+// constraints and expects every Save to fail. t is the test.
+//
 // The CHECK constraints are the safety net behind Service.Validate. Service
 // never lets such data through, so this proves the net itself is there.
 func TestDatabaseRejectsInvalidData(t *testing.T) {
 	repo := newTestRepo(t)
-	ctx := context.Background()
 
 	tests := []struct {
 		name string
@@ -77,10 +86,13 @@ func TestDatabaseRejectsInvalidData(t *testing.T) {
 		{"negative stock", catalog.Product{ID: "c", Name: "x", Price: 1, Stock: -1}},
 	}
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := repo.Save(ctx, tc.p); err == nil {
-				t.Fatal("expected the database to reject this product")
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { assertSaveRejected(t, repo, tc.p) })
+	}
+}
+
+// assertSaveRejected stops t with Fatal if repo accepts p.
+func assertSaveRejected(t *testing.T, repo *Repository, p catalog.Product) {
+	if err := repo.Save(context.Background(), p); err == nil {
+		t.Fatal("expected the database to reject this product")
 	}
 }

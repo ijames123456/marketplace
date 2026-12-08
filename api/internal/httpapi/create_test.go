@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+// post sends POST target with body to h, with Content-Type contentType (none
+// when it is ""), and returns the recorded response.
 func post(h http.Handler, target, contentType, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
 	if contentType != "" {
@@ -21,8 +23,11 @@ func post(h http.Handler, target, contentType, body string) *httptest.ResponseRe
 	return rec
 }
 
+// idPattern matches a server-assigned product ID.
 var idPattern = regexp.MustCompile(`^p_[0-9a-f]{32}$`)
 
+// TestCreateProduct checks a successful POST: 201, trimmed fields, a fresh
+// ID and a Location that really works. t is the test; it returns nothing.
 func TestCreateProduct(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
 
@@ -51,19 +56,28 @@ func TestCreateProduct(t *testing.T) {
 	}
 }
 
+// TestCreateProductIDsAreUnique creates 50 products and checks that no ID
+// repeats. t is the test; it returns nothing.
 func TestCreateProductIDsAreUnique(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
 	seen := map[string]bool{}
 	for i := 0; i < 50; i++ {
 		rec := post(h, "/products", "application/json", `{"name":"x","price_satang":1}`)
-		id := decode[productDTO](t, rec).ID
-		if seen[id] {
-			t.Fatalf("duplicate id %q", id)
-		}
-		seen[id] = true
+		markUnique(t, seen, decode[productDTO](t, rec).ID)
 	}
 }
 
+// markUnique adds id to seen. It stops t with Fatal if id was already there.
+func markUnique(t *testing.T, seen map[string]bool, id string) {
+	t.Helper()
+	if seen[id] {
+		t.Fatalf("duplicate id %q", id)
+	}
+	seen[id] = true
+}
+
+// TestCreateProductStockDefaultsToZero checks that an omitted stock means 0.
+// t is the test; it returns nothing.
 func TestCreateProductStockDefaultsToZero(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
 	rec := post(h, "/products", "application/json", `{"name":"x","price_satang":1}`)
@@ -73,6 +87,8 @@ func TestCreateProductStockDefaultsToZero(t *testing.T) {
 	}
 }
 
+// TestCreateProductValidation checks that invalid fields give 422 with the
+// public field names. t is the test; it returns nothing.
 func TestCreateProductValidation(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
 	rec := post(h, "/products", "application/json", `{"name":"   ","price_satang":0,"stock":-1}`)
@@ -94,8 +110,11 @@ func TestCreateProductValidation(t *testing.T) {
 	}
 }
 
+// TestCreateProductLengthLimitsCountCharactersNotBytes checks the 200-character
+// name limit with Thai text. t is the test; it returns nothing.
 func TestCreateProductLengthLimitsCountCharactersNotBytes(t *testing.T) {
 	h, _ := newHandler(seededRepo(), time.Second)
+	// body returns a valid create request whose name is n Thai characters.
 	body := func(n int) string {
 		return `{"name":"` + strings.Repeat("ก", n) + `","price_satang":1}` // Thai: 3 bytes per character
 	}
@@ -107,13 +126,18 @@ func TestCreateProductLengthLimitsCountCharactersNotBytes(t *testing.T) {
 	}
 }
 
+// badRequestCase is one row of TestCreateProductRejectsBadRequests.
+type badRequestCase struct {
+	name        string
+	contentType string
+	body        string
+	wantStatus  int
+}
+
+// TestCreateProductRejectsBadRequests checks that malformed requests get the
+// right 4xx, a problem body, no Location and store nothing. t is the test.
 func TestCreateProductRejectsBadRequests(t *testing.T) {
-	tests := []struct {
-		name        string
-		contentType string
-		body        string
-		wantStatus  int
-	}{
+	tests := []badRequestCase{
 		{"no content type", "", `{"name":"x","price_satang":1}`, 415},
 		{"wrong content type", "text/plain", `{"name":"x","price_satang":1}`, 415},
 		{"form content type", "application/x-www-form-urlencoded", `name=x`, 415},
@@ -134,30 +158,37 @@ func TestCreateProductRejectsBadRequests(t *testing.T) {
 			`{"name":"x","price_satang":1,"description":"` + strings.Repeat("a", maxBodyBytes) + `"}`, 413},
 	}
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := seededRepo()
-			h, _ := newHandler(repo, time.Second)
-
-			rec := post(h, "/products", tc.contentType, tc.body)
-
-			if rec.Code != tc.wantStatus {
-				t.Fatalf("status = %d, want %d; body: %s", rec.Code, tc.wantStatus, rec.Body)
-			}
-			if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
-				t.Errorf("Content-Type = %q, want application/problem+json", ct)
-			}
-			if rec.Header().Get("Location") != "" {
-				t.Error("an error response must not carry a Location header")
-			}
-			// Nothing was stored: still exactly the 3 seeded products.
-			all, err := repo.Search(context.Background(), catalog.SearchParams{Limit: 100})
-			if err != nil || len(all) != 3 {
-				t.Errorf("store changed: %d products, err %v", len(all), err)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { runBadRequestCase(t, tc) })
 	}
 }
 
+// runBadRequestCase posts tc's request to a fresh handler and checks the
+// rejection. It reports failures through t and returns nothing.
+func runBadRequestCase(t *testing.T, tc badRequestCase) {
+	repo := seededRepo()
+	h, _ := newHandler(repo, time.Second)
+
+	rec := post(h, "/products", tc.contentType, tc.body)
+
+	if rec.Code != tc.wantStatus {
+		t.Fatalf("status = %d, want %d; body: %s", rec.Code, tc.wantStatus, rec.Body)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %q, want application/problem+json", ct)
+	}
+	if rec.Header().Get("Location") != "" {
+		t.Error("an error response must not carry a Location header")
+	}
+	// Nothing was stored: still exactly the 3 seeded products.
+	all, err := repo.Search(context.Background(), catalog.SearchParams{Limit: 100})
+	if err != nil || len(all) != 3 {
+		t.Errorf("store changed: %d products, err %v", len(all), err)
+	}
+}
+
+// TestCreateProductCannotOverwriteExisting posts a body that names p1's ID and
+// checks that p1 is unchanged. t is the test; it returns nothing.
+//
 // A client must not be able to overwrite an existing product by naming its ID.
 func TestCreateProductCannotOverwriteExisting(t *testing.T) {
 	repo := seededRepo()

@@ -17,12 +17,17 @@ import (
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
+// handler holds what every HTTP handler method needs: the use cases and a
+// logger.
 type handler struct {
 	svc    *catalog.Service
 	logger *slog.Logger
 }
 
 // NewHandler builds the routes and wraps them in middleware.
+// svc runs the use cases, logger receives access and error logs, and
+// requestTimeout is the deadline given to every request. It returns the
+// complete http.Handler.
 func NewHandler(svc *catalog.Service, logger *slog.Logger, requestTimeout time.Duration) http.Handler {
 	h := &handler{svc: svc, logger: logger}
 
@@ -57,6 +62,7 @@ type productDTO struct {
 	InStock     bool   `json:"in_stock"`
 }
 
+// toDTO converts the domain product p into its public JSON shape.
 func toDTO(p catalog.Product) productDTO {
 	return productDTO{
 		ID:          p.ID,
@@ -77,39 +83,24 @@ type listResponse struct {
 
 // ---- handlers ---------------------------------------------------------------
 
+// health answers GET /healthz with 200 {"status":"ok"}. It writes to w and
+// returns nothing.
 func (h *handler) health(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// listProducts answers GET /products?q=&in_stock=&limit=&cursor= with one
+// page of products, or a problem response. It writes to w and returns nothing.
 func (h *handler) listProducts(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query() // parses the query string; do it once, not per parameter
 
-	inStockOnly := false
-	if raw := params.Get("in_stock"); raw != "" {
-		v, err := strconv.ParseBool(raw)
-		if err != nil {
-			// Malformed input (400): the request could not even be understood.
-			// A well-formed value that breaks a business rule is 422 (see writeError).
-			writeProblem(w, r, http.StatusBadRequest, `query parameter "in_stock" must be true or false`, nil)
-			return
-		}
-		inStockOnly = v
+	inStockOnly, ok := parseInStock(w, r, params.Get("in_stock"))
+	if !ok {
+		return
 	}
-
-	limit := 0 // 0 = let the Service pick its default
-	if raw := params.Get("limit"); raw != "" {
-		v, err := strconv.Atoi(raw)
-		if err != nil {
-			writeProblem(w, r, http.StatusBadRequest, `query parameter "limit" must be an integer`, nil)
-			return
-		}
-		if v < 1 {
-			// 0 must not silently mean "default": reject it like any other bad value.
-			h.writeError(w, r, &catalog.ValidationError{Fields: []catalog.FieldError{
-				{Field: "limit", Message: fmt.Sprintf("must be between 1 and %d", catalog.MaxPageSize)}}})
-			return
-		}
-		limit = v // the upper bound is checked by the Service
+	limit, ok := h.parseLimit(w, r, params.Get("limit"))
+	if !ok {
+		return
 	}
 
 	after, err := decodeCursor(params.Get("cursor"))
@@ -140,6 +131,47 @@ func (h *handler) listProducts(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, http.StatusOK, resp)
 }
 
+// parseInStock reads the raw in_stock query parameter. It returns the filter
+// value (false when raw is empty) and true, or writes a 400 problem to w and
+// returns false as its second result; the caller must then stop.
+func parseInStock(w http.ResponseWriter, r *http.Request, raw string) (bool, bool) {
+	if raw == "" {
+		return false, true
+	}
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		// Malformed input (400): the request could not even be understood.
+		// A well-formed value that breaks a business rule is 422 (see writeError).
+		writeProblem(w, r, http.StatusBadRequest, `query parameter "in_stock" must be true or false`, nil)
+		return false, false
+	}
+	return v, true
+}
+
+// parseLimit reads the raw limit query parameter. It returns the limit (0 when
+// raw is empty = let the Service pick its default) and true. On bad input it
+// writes the problem to w (400 for a non-integer, 422 for a value below 1)
+// and returns false as its second result; the caller must then stop.
+func (h *handler) parseLimit(w http.ResponseWriter, r *http.Request, raw string) (int, bool) {
+	if raw == "" {
+		return 0, true
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		writeProblem(w, r, http.StatusBadRequest, `query parameter "limit" must be an integer`, nil)
+		return 0, false
+	}
+	if v < 1 {
+		// 0 must not silently mean "default": reject it like any other bad value.
+		h.writeError(w, r, &catalog.ValidationError{Fields: []catalog.FieldError{
+			{Field: "limit", Message: fmt.Sprintf("must be between 1 and %d", catalog.MaxPageSize)}}})
+		return 0, false
+	}
+	return v, true // the upper bound is checked by the Service
+}
+
+// getProduct answers GET /products/{id} with the product, or a problem
+// response. It writes to w and returns nothing.
 func (h *handler) getProduct(w http.ResponseWriter, r *http.Request) {
 	p, err := h.svc.GetProduct(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -158,6 +190,8 @@ type createProductRequest struct {
 	Stock       int    `json:"stock"` // optional: omitted means 0
 }
 
+// createProduct answers POST /products: 201 with the new product and a
+// Location header, or a problem response. It writes to w and returns nothing.
 func (h *handler) createProduct(w http.ResponseWriter, r *http.Request) {
 	var req createProductRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -190,19 +224,15 @@ var publicFieldName = map[string]string{"price": "price_satang"}
 
 // writeError is the ONE place where domain errors become HTTP responses.
 // The order of the cases matters: most specific first.
+//
+// r supplies the context and request ID; err is the error from the Service.
+// It writes the response to w (nothing for a cancelled client) and returns
+// nothing.
 func (h *handler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *catalog.ValidationError
 	switch {
 	case errors.As(err, &ve):
-		fields := make([]fieldProblem, len(ve.Fields))
-		for i, f := range ve.Fields {
-			name := f.Field
-			if pub, ok := publicFieldName[name]; ok {
-				name = pub
-			}
-			fields[i] = fieldProblem{Field: name, Message: f.Message}
-		}
-		writeProblem(w, r, http.StatusUnprocessableEntity, "the request is well-formed but breaks validation rules", fields)
+		writeProblem(w, r, http.StatusUnprocessableEntity, "the request is well-formed but breaks validation rules", toFieldProblems(ve.Fields))
 
 	case errors.Is(err, catalog.ErrNotFound):
 		writeProblem(w, r, http.StatusNotFound, "product not found", nil)
@@ -226,9 +256,32 @@ func (h *handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 	}
 }
 
+// toFieldProblems converts domain field errors into the public "errors"
+// entries, renaming fields to what clients send. It returns a slice of the
+// same length and order.
+func toFieldProblems(fields []catalog.FieldError) []fieldProblem {
+	out := make([]fieldProblem, len(fields))
+	for i, f := range fields {
+		out[i] = fieldProblem{Field: publicName(f.Field), Message: f.Message}
+	}
+	return out
+}
+
+// publicName returns the client-facing name of a domain field, or the field
+// itself when both names are the same.
+func publicName(field string) string {
+	if pub, ok := publicFieldName[field]; ok {
+		return pub
+	}
+	return field
+}
+
 // writeJSON encodes BEFORE touching the ResponseWriter. Once WriteHeader runs
 // the status line is gone for good, so an encoding failure afterwards could not
 // be turned into a 500 any more.
+//
+// r supplies the context for logging; status is sent on success; v is the
+// value to encode. It returns nothing: the response is written to w.
 func (h *handler) writeJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(v); err != nil {

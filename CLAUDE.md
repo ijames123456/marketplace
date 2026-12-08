@@ -33,3 +33,5 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 - Migrations are forward-only: never edit an applied file, add a new one.
 - Integration tests delete data: use only a database whose name ends in `_test`.
 - Never log the DSN or query strings; never send internal error text to clients.
+- Every function has a doc comment that describes its arguments and return values (Go: a doc comment starting with the function name; TypeScript: JSDoc). Other comments still explain "why".
+- Do not nest code: extract nested logic into separate functions.

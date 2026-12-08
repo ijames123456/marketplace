@@ -77,6 +77,7 @@
 - [x] Security: .github/workflows/security.yml (govulncheck, npm audit, gitleaks; รันซ้ำทุกวันจันทร์); ปัก `toolchain go1.26.11` เพราะ go1.25.7 มีช่องโหว่ stdlib; ไม่ใส่ CodeQL/dependency review (repo เป็น private ต้องใช้แพลนเสียเงิน)
 
 - [x] บทที่ 10 ตัดสต็อกแบบ atomic (lessons/w3-10-atomic-stock.md): Repository.ReserveStock (breaking change ของ interface) + contract test พร้อมกัน — gofmt, vet, test, integration test `-count=10` และ `-race -count=3` (docker + ฐานข้อมูล) ผ่าน
+- [x] Refactor ตามกฎใหม่ใน CLAUDE.md (doc comment ทุกฟังก์ชัน + ห้าม nesting) ทั้ง api/ และ web/src (เพิ่ม web/src/abortable.ts) — ไม่เปลี่ยนพฤติกรรม: gofmt, vet, test, integration (DB_PORT 5433, `-count=10`), `-race -count=3` (docker + ฐานข้อมูล), npm test 9 กรณีและ build ผ่าน; ชื่อ test/subtest ตรงกับก่อน refactor ครบ 158 (+58 integration); โค้ดที่ยกมาในบทที่ 1, 2, 3, 5, 8, 9, 10 ยังเป็นแบบเก่า
 
 ## In Progress
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน

@@ -3,7 +3,10 @@ import { Route, Routes, useSearchParams } from "react-router";
 import { ProductDetailPage } from "./ProductDetail";
 import { ProductResults } from "./ProductResults";
 
-// The route table. The router itself is added outside (main.tsx or a test).
+/**
+ * The route table. The router itself is added outside (main.tsx or a test).
+ * @returns the page layout with the route that matches the current URL
+ */
 export function App() {
   return (
     <main>
@@ -17,6 +20,10 @@ export function App() {
   );
 }
 
+/**
+ * The / page: the search form and its results. The search lives in the URL.
+ * @returns the form and a ProductResults for the current q and in_stock
+ */
 function ProductListPage() {
   // The URL, not component state, owns the search: it survives Back, refresh and
   // sharing the link, while useState dies when this page unmounts.
@@ -26,16 +33,16 @@ function ProductListPage() {
   // The draft stays local: half-typed text is not a search yet.
   const [draft, setDraft] = useState(q);
 
+  /**
+   * Sets or removes one search parameter in the URL.
+   * @param name - the parameter name
+   * @param value - the new value; "" removes the parameter
+   */
   function setParam(name: string, value: string) {
     // Unlike a useState updater, "old" here is not the newest value: it is the URL
     // of the render that created this setParams.
     setParams(
-      (old) => {
-        const next = new URLSearchParams(old);
-        if (value) next.set(name, value);
-        else next.delete(name);
-        return next;
-      },
+      (old) => withParam(old, name, value),
       { replace: true }, // typing must not fill the history
     );
   }
@@ -50,6 +57,10 @@ function ProductListPage() {
     return () => clearTimeout(timer);
   }, [draft]);
 
+  /**
+   * Searches right away instead of waiting for the debounce.
+   * @param event - the form's submit event; its default page reload is cancelled
+   */
   function submit(event: FormEvent) {
     event.preventDefault(); // Vue: @submit.prevent
     setParam("q", draft.trim());
@@ -76,4 +87,19 @@ function ProductListPage() {
       <ProductResults key={JSON.stringify([q, inStock])} q={q} inStock={inStock} />
     </>
   );
+}
+
+/**
+ * Copies URL search parameters with one parameter changed. The original is
+ * not modified.
+ * @param old - the current parameters
+ * @param name - the parameter to change
+ * @param value - the new value; "" removes the parameter
+ * @returns a new URLSearchParams
+ */
+function withParam(old: URLSearchParams, name: string, value: string): URLSearchParams {
+  const next = new URLSearchParams(old);
+  if (value) next.set(name, value);
+  else next.delete(name);
+  return next;
 }

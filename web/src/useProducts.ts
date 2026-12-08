@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import { fetchProducts, type Product } from "./api";
+import { errorMessage, unlessAborted } from "./abortable";
+import { fetchProducts, type Product, type ProductPage } from "./api";
 
 type Status = "loading" | "ready" | "error";
 
-// A custom hook is React's counterpart of a Vue composable.
-// q and inStock must stay the same for the life of the component that calls it:
-// the caller remounts it (with `key`) when the filters change.
+/**
+ * Loads search results page by page.
+ * A custom hook is React's counterpart of a Vue composable.
+ * q and inStock must stay the same for the life of the component that calls it:
+ * the caller remounts it (with `key`) when the filters change.
+ * @param q - the search text
+ * @param inStock - whether only products in stock are listed
+ * @returns the items so far, status, error text, hasMore, loadMore() and retry()
+ */
 export function useProducts(q: string, inStock: boolean) {
   const [items, setItems] = useState<Product[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -16,24 +23,30 @@ export function useProducts(q: string, inStock: boolean) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchProducts({ q, inStock, cursor: request.cursor }, controller.signal)
-      .then((page) => {
-        if (controller.signal.aborted) return;
-        // Never push() into state: React compares references, so build a new array.
-        setItems((old) => (request.cursor ? [...old, ...page.items] : page.items));
-        setNextCursor(page.next_cursor);
-        setStatus("ready");
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : String(err));
-        setStatus("error");
-      });
+    const { signal } = controller;
+    fetchProducts({ q, inStock, cursor: request.cursor }, signal)
+      .then(
+        unlessAborted(signal, (page: ProductPage) => {
+          setItems((old) => mergeItems(old, page.items, request.cursor));
+          setNextCursor(page.next_cursor);
+          setStatus("ready");
+        }),
+      )
+      .catch(
+        unlessAborted(signal, (err: unknown) => {
+          setError(errorMessage(err));
+          setStatus("error");
+        }),
+      );
     // Cleanup: runs before the next effect and on unmount, so a late response
     // from an old request cannot overwrite newer results.
     return () => controller.abort();
   }, [q, inStock, request]);
 
+  /**
+   * Fetches the page that starts at cursor.
+   * @param cursor - the cursor to send; null = first page
+   */
   function load(cursor: string | null) {
     setStatus("loading");
     setRequest({ cursor });
@@ -47,4 +60,16 @@ export function useProducts(q: string, inStock: boolean) {
     loadMore: () => load(nextCursor),
     retry: () => load(request.cursor),
   };
+}
+
+/**
+ * Combines the items already shown with a newly fetched page.
+ * Never push() into state: React compares references, so build a new array.
+ * @param old - the items shown so far
+ * @param items - the items of the page that just arrived
+ * @param cursor - the cursor that page was fetched with; null = first page
+ * @returns a new array: old followed by items, or only items for the first page
+ */
+function mergeItems(old: Product[], items: Product[], cursor: string | null): Product[] {
+  return cursor ? [...old, ...items] : items;
 }

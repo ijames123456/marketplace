@@ -12,6 +12,8 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // ordinary characters. This is not an SQL injection issue (the value always
 // travels as a bound parameter) but it is a behaviour difference and an easy
 // way for a caller to force expensive full scans.
+//
+// It returns text with \, % and _ escaped, wrapped in % on both sides.
 func containsPattern(text string) string {
 	return "%" + likeEscaper.Replace(text) + "%"
 }

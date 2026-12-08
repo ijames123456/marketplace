@@ -2,12 +2,17 @@ package postgres
 
 import "testing"
 
+// patternCase is one row of TestContainsPattern.
+type patternCase struct {
+	name string
+	in   string
+	want string
+}
+
+// TestContainsPattern checks that LIKE wildcards and the escape character
+// come out escaped. t is the test; it returns nothing.
 func TestContainsPattern(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
+	tests := []patternCase{
 		{"plain text", "abc", "%abc%"},
 		{"empty", "", "%%"},
 		{"percent is literal", "100%", `%100\%%`},
@@ -17,10 +22,13 @@ func TestContainsPattern(t *testing.T) {
 		{"thai is untouched", "ไร้สาย", "%ไร้สาย%"},
 	}
 	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := containsPattern(tc.in); got != tc.want {
-				t.Errorf("containsPattern(%q) = %q, want %q", tc.in, got, tc.want)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { checkPattern(t, tc) })
+	}
+}
+
+// checkPattern reports, through t, containsPattern(tc.in) differing from tc.want.
+func checkPattern(t *testing.T, tc patternCase) {
+	if got := containsPattern(tc.in); got != tc.want {
+		t.Errorf("containsPattern(%q) = %q, want %q", tc.in, got, tc.want)
 	}
 }
