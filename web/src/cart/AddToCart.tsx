@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { maxQuantity, setCartQuantity } from "../api/cart";
 import type { Product } from "../api/products";
@@ -12,7 +12,7 @@ import { cartMessage } from "./cartMessage";
  * @param props.product - the product shown
  * @returns nothing when sold out or while auth is unknown, a login link, or the form
  */
-export function AddToCart({ product }: { product: Product }) {
+export function AddToCart({ product }: Readonly<{ product: Product }>) {
   const { state } = useAuth();
   const { pathname } = useLocation();
 
@@ -36,7 +36,7 @@ type Result = { ok: true; quantity: number } | { ok: false; message: string } | 
  * @param props.product - an in-stock product
  * @returns the quantity select, the button and the outcome of the last send
  */
-function QuantityForm({ product }: { product: Product }) {
+function QuantityForm({ product }: Readonly<{ product: Product }>) {
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<Result>(null);
@@ -48,7 +48,7 @@ function QuantityForm({ product }: { product: Product }) {
    * @param event - the form submit, whose page reload is prevented
    * @returns resolves when the attempt is over; it never rejects
    */
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
     busy.current = true;
@@ -83,12 +83,12 @@ function QuantityForm({ product }: { product: Product }) {
         {pending ? "กำลังบันทึก…" : "ตั้งจำนวนในตะกร้า"}
       </button>
       {result?.ok && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-3 text-emerald-700">
+        <output className="block rounded-lg bg-emerald-50 px-3 text-emerald-700">
           ในตะกร้ามี {result.quantity} ชิ้น{" "}
           <Link to="/cart" className={link}>
             ดูตะกร้า
           </Link>
-        </p>
+        </output>
       )}
       {result?.ok === false && (
         <p role="alert" className="text-red-700">

@@ -1,5 +1,5 @@
 // The /login and /register pages. Both are one form with different words.
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { registerUser, type Credentials } from "../api/auth";
 import { useAuth } from "./AuthProvider";
@@ -54,17 +54,13 @@ export function LoginPage() {
 function loginNotice(unconfirmed: boolean, registered?: boolean): ReactNode {
   if (unconfirmed) {
     return (
-      <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-800">
+      <output className="block rounded-xl bg-amber-50 p-4 text-amber-800">
         ยังตรวจสอบการเข้าสู่ระบบไม่ได้ กด “ลองใหม่” ด้านบนก่อนเข้าสู่ระบบ
-      </p>
+      </output>
     );
   }
   if (!registered) return null;
-  return (
-    <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-700">
-      สมัครสำเร็จ เข้าสู่ระบบได้เลย
-    </p>
-  );
+  return <output className="block rounded-xl bg-emerald-50 p-4 text-emerald-700">สมัครสำเร็จ เข้าสู่ระบบได้เลย</output>;
 }
 
 /**
@@ -83,7 +79,7 @@ export function RegisterPage() {
    */
   async function register(credentials: Credentials) {
     const user = await registerUser(credentials);
-    navigate("/login", { state: { email: user.email, registered: true } satisfies LoginState });
+    void navigate("/login", { state: { email: user.email, registered: true } satisfies LoginState });
   }
 
   if (state.status === "loading") return <Loading />;
@@ -127,7 +123,7 @@ interface CredentialsFormProps {
  * explain its failure, and the link under the button
  * @returns the form
  */
-function CredentialsForm(props: CredentialsFormProps) {
+function CredentialsForm(props: Readonly<CredentialsFormProps>) {
   const [email, setEmail] = useState(props.initialEmail ?? "");
   const [password, setPassword] = useState("");
   const [submit, setSubmit] = useState<Submit>({ status: "idle" });
@@ -139,7 +135,7 @@ function CredentialsForm(props: CredentialsFormProps) {
    * @param event - the submit event; its page reload is cancelled
    * @returns resolves when the attempt is over; it never rejects
    */
-  async function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); // Vue: @submit.prevent
     setSubmit({ status: "pending" });
     try {
@@ -202,7 +198,7 @@ interface TextFieldProps {
  * @param props - the label, input attributes, value, change handler and texts
  * @returns the field
  */
-function TextField({ label, type, autoComplete, value, onChange, error, hint }: TextFieldProps) {
+function TextField({ label, type, autoComplete, value, onChange, error, hint }: Readonly<TextFieldProps>) {
   const id = useId(); // Vue 3.5: useId()
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
