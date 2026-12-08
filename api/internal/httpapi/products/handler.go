@@ -2,6 +2,7 @@
 package products
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -12,13 +13,16 @@ import (
 
 // Handler serves the product routes.
 type Handler struct {
-	svc *catalog.Service
-	rsp httpx.Responder
+	svc    *catalog.Service
+	rsp    httpx.Responder
+	userID func(context.Context) string
 }
 
 // New returns a Handler that runs the use cases of svc and answers through rsp.
-func New(svc *catalog.Service, rsp httpx.Responder) *Handler {
-	return &Handler{svc: svc, rsp: rsp}
+// userID returns the logged-in caller's ID; it is passed in so that this
+// package does not import the accounts handlers.
+func New(svc *catalog.Service, rsp httpx.Responder, userID func(context.Context) string) *Handler {
+	return &Handler{svc: svc, rsp: rsp, userID: userID}
 }
 
 // Routes adds the product routes to mux. requireUser wraps the routes that
@@ -152,7 +156,7 @@ func (h *Handler) createProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, err := h.svc.AddProduct(r.Context(), catalog.NewProduct{
+	p, replayed, err := h.addProduct(r, catalog.NewProduct{
 		Name:        req.Name,
 		Description: req.Description,
 		Price:       catalog.Money(req.PriceSatang),
@@ -163,7 +167,33 @@ func (h *Handler) createProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A replay answers exactly like the first call (same body, same Location),
+	// so a client that lost the first answer needs no special case.
+	// The status and body stay the same, so a client can ignore this header. It
+	// is there for logs and debugging.
+	if replayed {
+		w.Header().Set("Idempotent-Replayed", "true")
+	}
 	// 201 Created + Location tells the client where the new resource lives.
 	w.Header().Set("Location", "/products/"+p.ID)
 	h.rsp.JSON(w, r, http.StatusCreated, httpx.ToProduct(p))
+}
+
+// addProduct creates the product of in, once per Idempotency-Key when r carries
+// one. It returns the product and whether it is a replay, or
+// catalog.ErrInvalidIdempotencyKey for more than one header, or the Service's
+// error.
+func (h *Handler) addProduct(r *http.Request, in catalog.NewProduct) (catalog.Product, bool, error) {
+	// Values, not Get: Get cannot tell "no header" from an empty one, and would
+	// silently pick the first of two.
+	keys := r.Header.Values("Idempotency-Key")
+	switch len(keys) {
+	case 0: // optional: without a key every request creates a product
+		p, err := h.svc.AddProduct(r.Context(), in)
+		return p, false, err
+	case 1:
+		return h.svc.AddProductOnce(r.Context(), h.userID(r.Context()), keys[0], in)
+	default:
+		return catalog.Product{}, false, catalog.ErrInvalidIdempotencyKey
+	}
 }

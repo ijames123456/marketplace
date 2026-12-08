@@ -1,11 +1,13 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // MemoryRepository stores products in a map. It is safe for concurrent use
@@ -13,6 +15,18 @@ import (
 type MemoryRepository struct {
 	mu       sync.RWMutex
 	products map[string]Product
+	keys     map[keyScope]keyRecord
+}
+
+// keyScope is what makes an idempotency key unique.
+type keyScope struct{ owner, key string }
+
+// keyRecord is what a key remembers. product is a copy, so later stock changes
+// do not alter a replayed answer.
+type keyRecord struct {
+	fingerprint []byte
+	product     Product
+	expiresAt   time.Time
 }
 
 // Compile-time check: the build fails if MemoryRepository stops satisfying Repository.
@@ -21,7 +35,7 @@ var _ Repository = (*MemoryRepository)(nil)
 // NewMemoryRepository returns a repository pre-filled with the given products.
 // seed may be empty; a later product with the same ID replaces an earlier one.
 func NewMemoryRepository(seed ...Product) *MemoryRepository {
-	r := &MemoryRepository{products: make(map[string]Product, len(seed))}
+	r := &MemoryRepository{products: make(map[string]Product, len(seed)), keys: map[keyScope]keyRecord{}}
 	for _, p := range seed {
 		r.products[p.ID] = p
 	}
@@ -96,6 +110,30 @@ func (r *MemoryRepository) Save(ctx context.Context, p Product) error {
 	defer r.mu.Unlock()
 	r.products[p.ID] = p
 	return nil
+}
+
+// CreateOnce stores p and k together, or returns the product already saved with
+// k. It returns ErrIdempotencyKeyReused or ctx's error, and then changes
+// nothing.
+func (r *MemoryRepository) CreateOnce(ctx context.Context, p Product, k IdempotencyKey) (Product, error) {
+	if err := ctx.Err(); err != nil {
+		return Product{}, err
+	}
+	// One write lock around the lookup and both writes: a second call with the
+	// same key waits here and then finds the record.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	scope := keyScope{k.Owner, k.Key}
+	rec, ok := r.keys[scope]
+	if !ok || !k.Now.Before(rec.expiresAt) {
+		r.products[p.ID] = p
+		r.keys[scope] = keyRecord{fingerprint: bytes.Clone(k.Fingerprint), product: p, expiresAt: k.ExpiresAt}
+		return p, nil
+	}
+	if !bytes.Equal(rec.fingerprint, k.Fingerprint) {
+		return Product{}, ErrIdempotencyKeyReused
+	}
+	return rec.product, nil
 }
 
 // ReserveStock subtracts qty from the stock of product id and returns the
