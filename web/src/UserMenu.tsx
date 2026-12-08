@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { User } from "./api";
-import { useAuth } from "./auth";
+import { useAuth } from "./AuthProvider";
 import { logoutMessage } from "./authErrors";
+import type { LoginState } from "./routerState";
 import { link, outlineButton } from "./ui";
 
 /**
@@ -20,7 +21,7 @@ export function UserMenu() {
       return (
         <nav aria-label="บัญชี" className="flex gap-4">
           {/* state travels in the history entry, not in the URL. */}
-          <Link to="/login" state={{ from: pathname + search }} className={link}>
+          <Link to="/login" state={{ from: pathname + search } satisfies LoginState} className={link}>
             เข้าสู่ระบบ
           </Link>
           <Link to="/register" className={link}>

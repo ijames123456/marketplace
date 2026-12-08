@@ -1,7 +1,9 @@
 import { Link, useLocation } from "react-router";
 import type { Product } from "./api";
 import { formatSatang } from "./format";
-import { Loading, LoadError, Notice, outlineButton, StockBadge, surface } from "./ui";
+import type { ProductState } from "./routerState";
+import { StockBadge } from "./StockBadge";
+import { Loading, LoadError, Notice, outlineButton, surface } from "./ui";
 import { useProducts } from "./useProducts";
 
 /**
@@ -56,7 +58,7 @@ function ProductCard({ product: p, search }: { product: Product; search: string 
         {/* The ::after box stretches the click area over the card; the link's name stays the product name. */}
         <Link
           to={`/products/${encodeURIComponent(p.id)}`}
-          state={{ search }}
+          state={{ search } satisfies ProductState}
           className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-indigo-600"
         >
           {p.name}

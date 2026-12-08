@@ -58,7 +58,7 @@ cd web && npm install && npm run dev
 
 ## 4. จุดสำคัญในโค้ด
 
-อ่านตามลำดับ: [App.tsx](../web/src/App.tsx) → [ProductDetail.tsx](../web/src/ProductDetail.tsx) → [useProduct.ts](../web/src/useProduct.ts) → [api.ts](../web/src/api.ts)
+อ่านตามลำดับ: [App.tsx](../web/src/App.tsx) → [ProductListPage.tsx](../web/src/ProductListPage.tsx) → [ProductDetailPage.tsx](../web/src/ProductDetailPage.tsx) → [useProduct.ts](../web/src/useProduct.ts) → [api.ts](../web/src/api.ts)
 
 ### 4.1 `key={id}`
 เมื่อเปลี่ยนจาก `/products/p1` เป็น `/products/p2` React Router ใช้ component ตัวเดิม state เก่าจึงค้าง (Vue Router ก็เป็นแบบนี้) `key={id}` สั่งให้สร้างใหม่
@@ -103,7 +103,7 @@ type State =
 **โจทย์:** ให้ `q` และ `in_stock` อยู่ใน URL เช่น `/?q=usb&in_stock=true` เปิด URL นี้ตรง ๆ ต้องได้ช่องค้นหาและผลที่ตรงกัน
 
 1. เขียน test ใน `App.test.tsx` ก่อน แล้วรันให้ล้ม
-2. แก้ `ProductListPage` ใน `App.tsx`
+2. แก้ `ProductListPage` ใน `ProductListPage.tsx`
 
 **คำใบ้**
 - `useSearchParams()` แทน `useState` ของ `q` และ `inStock`

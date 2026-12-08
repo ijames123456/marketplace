@@ -1,7 +1,6 @@
 // Shared looks. Vue would use scoped CSS classes; with Tailwind the reuse is a
 // component, or a string of utilities when only the class list repeats.
 import type { ReactNode } from "react";
-import type { Product } from "./api";
 
 /** The keyboard focus outline, shared by everything clickable. */
 export const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
@@ -19,20 +18,6 @@ export const alertBox = "rounded-xl border border-red-200 bg-red-50 p-4 text-red
 export const button = `min-h-10 rounded-lg bg-indigo-600 px-4 font-medium text-white hover:bg-indigo-700 disabled:opacity-60 ${focusRing}`;
 /** The secondary (outlined) button. */
 export const outlineButton = `min-h-10 rounded-lg border border-indigo-600 bg-white px-4 font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 ${focusRing}`;
-
-/**
- * Says whether a product can be bought. Text carries the meaning, not only color.
- * @param props.product - the product
- * @returns a badge with the units left, or "out of stock"
- */
-export function StockBadge({ product }: { product: Product }) {
-  const color = product.in_stock ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-600";
-  return (
-    <span className={`rounded-full px-3 py-0.5 text-sm ${color}`}>
-      {product.in_stock ? `เหลือ ${product.stock}` : "สินค้าหมด"}
-    </span>
-  );
-}
 
 /**
  * The loading indicator.

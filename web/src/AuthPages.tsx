@@ -2,8 +2,9 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { registerUser, type Credentials } from "./api";
-import { useAuth } from "./auth";
+import { useAuth } from "./AuthProvider";
 import { loginProblem, registerProblem, type FormProblem } from "./authErrors";
+import type { LoginState } from "./routerState";
 import { safeFrom } from "./safeFrom";
 import { alertBox, button, input, link, Loading, surface } from "./ui";
 
@@ -15,7 +16,7 @@ import { alertBox, button, input, link, Loading, surface } from "./ui";
 export function LoginPage() {
   const { state, logIn } = useAuth();
   // RegisterPage and the header link pass these in the history state.
-  const passed: { email?: string; registered?: boolean; from?: unknown } = useLocation().state ?? {};
+  const passed: LoginState = useLocation().state ?? {};
 
   if (state.status === "loading") return <Loading />;
   // Convenience only, like a Vue navigation guard. The API does the real check.
@@ -82,7 +83,7 @@ export function RegisterPage() {
    */
   async function register(credentials: Credentials) {
     const user = await registerUser(credentials);
-    navigate("/login", { state: { email: user.email, registered: true } });
+    navigate("/login", { state: { email: user.email, registered: true } satisfies LoginState });
   }
 
   if (state.status === "loading") return <Loading />;
