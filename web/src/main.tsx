@@ -2,8 +2,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { initPreferences } from "./shared/preferences";
 import "@fontsource-variable/noto-sans-thai";
 import "./styles.css";
+
+initPreferences(); // before the first render: no flash of the wrong theme
 
 // StrictMode runs every effect twice in development (mount, clean up, mount)
 // to expose effects that forget to clean up.

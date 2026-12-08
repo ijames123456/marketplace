@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { fetchCart, removeCartItem, setCartQuantity, type Cart } from "../api/cart";
 import { ApiError } from "../api/client";
 import { unlessAborted } from "../shared/abortable";
-import { cartMessage } from "./cartMessage";
 
-type State = { status: "loading" } | { status: "ready"; cart: Cart } | { status: "error"; error: string };
+type State = { status: "loading" } | { status: "ready"; cart: Cart } | { status: "error"; error: unknown };
 
 /**
  * Loads the cart and changes it, one change at a time.
@@ -18,7 +17,7 @@ export function useCart() {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0); // changing it runs the effect again
   const [pending, setPending] = useState(false);
-  const [changeError, setChangeError] = useState<string | null>(null);
+  const [changeError, setChangeError] = useState<unknown>(null); // the thrown value; the view translates it
   // pending reaches the screen only on the next render. A ref changes at once,
   // so a second click before that render is stopped too.
   const busy = useRef(false);
@@ -28,7 +27,7 @@ export function useCart() {
     const { signal } = controller;
     fetchCart(signal)
       .then(unlessAborted(signal, (cart: Cart) => setState({ status: "ready", cart })))
-      .catch(unlessAborted(signal, (err: unknown) => setState({ status: "error", error: cartMessage(err) })));
+      .catch(unlessAborted(signal, (err: unknown) => setState({ status: "error", error: err })));
     return () => controller.abort();
   }, [attempt]);
 
@@ -65,7 +64,7 @@ export function useCart() {
     try {
       setState({ status: "ready", cart: await request() });
     } catch (err) {
-      setChangeError(cartMessage(err));
+      setChangeError(err);
       // 409 means the stock or cart shown here is out of date. Awaited while
       // still busy, so this answer cannot overwrite a later change.
       if (err instanceof ApiError && err.status === 409) await refresh();

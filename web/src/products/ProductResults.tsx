@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 import type { Product } from "../api/products";
 import { formatSatang } from "../shared/format";
+import { useMessages } from "../shared/preferences";
 import type { ProductState } from "../shared/routerState";
 import { StockBadge } from "./StockBadge";
 import { Loading, LoadError, Notice, outlineButton, surface } from "../shared/ui";
@@ -13,6 +14,7 @@ import { useProducts } from "./useProducts";
  * @returns the results section
  */
 export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) {
+  const t = useMessages();
   const { items, status, error, hasMore, loadMore, retry } = useProducts(q, inStock);
 
   const { search } = useLocation(); // the detail page needs it to link back
@@ -21,7 +23,7 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
     <section>
       {status === "ready" && items.length === 0 && (
         <Notice>
-          <p>ไม่พบสินค้า</p>
+          <p>{t.noProducts}</p>
         </Notice>
       )}
 
@@ -37,7 +39,7 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
       {status === "error" && <LoadError error={error} onRetry={retry} />}
       {status === "ready" && hasMore && (
         <button onClick={loadMore} className={`${outlineButton} mx-auto mt-6 block w-full sm:w-auto`}>
-          โหลดเพิ่ม
+          {t.loadMore}
         </button>
       )}
     </section>
@@ -65,7 +67,7 @@ function ProductCard({ product: p, search }: { product: Product; search: string 
         </Link>
       </h2>
       {/* {text} is escaped by React, like {{ }} in Vue. */}
-      <p className="line-clamp-2 text-stone-600">{p.description}</p>
+      <p className="line-clamp-2 text-stone-600 dark:text-stone-400">{p.description}</p>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
         <strong className="text-lg tabular-nums">{formatSatang(p.price_satang)}</strong>
         <StockBadge product={p} />

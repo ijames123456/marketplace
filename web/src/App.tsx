@@ -6,6 +6,8 @@ import { ProductDetailPage } from "./products/ProductDetailPage";
 import { ProductListPage } from "./products/ProductListPage";
 import { container, focusRing, link, Notice } from "./shared/ui";
 import { UserMenu } from "./auth/UserMenu";
+import { PreferenceToggles } from "./shared/PreferenceToggles";
+import { useMessages } from "./shared/preferences";
 
 /**
  * The route table. The router itself is added outside (main.tsx or a test).
@@ -36,14 +38,17 @@ export function App() {
  */
 function Header() {
   return (
-    <header className="border-b border-stone-200 bg-white">
+    <header className="border-b border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900">
       <div className={`${container} flex flex-wrap items-center justify-between gap-x-4 py-3`}>
         <h1 className="text-xl font-bold">
           <Link to="/" className={`inline-block py-1.5 ${focusRing}`}>
             Marketplace
           </Link>
         </h1>
-        <UserMenu />
+        <div className="flex flex-wrap items-center gap-3">
+          <UserMenu />
+          <PreferenceToggles />
+        </div>
       </div>
     </header>
   );
@@ -54,11 +59,12 @@ function Header() {
  * @returns the message and a link to /
  */
 function UnknownPage() {
+  const t = useMessages();
   return (
     <Notice>
-      <p>ไม่พบหน้านี้</p>
+      <p>{t.pageNotFound}</p>
       <Link to="/" className={link}>
-        ไปหน้ารายการสินค้า
+        {t.toProductList}
       </Link>
     </Notice>
   );

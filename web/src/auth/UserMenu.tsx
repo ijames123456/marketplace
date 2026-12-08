@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { User } from "../api/auth";
 import { useAuth } from "./AuthProvider";
+import { useMessages } from "../shared/preferences";
 import { logoutMessage } from "./authErrors";
 import type { LoginState } from "../shared/routerState";
 import { link, outlineButton } from "../shared/ui";
@@ -11,6 +12,7 @@ import { link, outlineButton } from "../shared/ui";
  * @returns nothing while loading, otherwise links, the user, or a retry button
  */
 export function UserMenu() {
+  const t = useMessages();
   const { state, retry } = useAuth();
   const { pathname, search } = useLocation(); // Vue: useRoute().fullPath
 
@@ -19,13 +21,13 @@ export function UserMenu() {
       return null;
     case "anonymous":
       return (
-        <nav aria-label="บัญชี" className="flex gap-4">
+        <nav aria-label={t.account} className="flex gap-4">
           {/* state travels in the history entry, not in the URL. */}
           <Link to="/login" state={{ from: pathname + search } satisfies LoginState} className={link}>
-            เข้าสู่ระบบ
+            {t.logIn}
           </Link>
           <Link to="/register" className={link}>
-            สมัครสมาชิก
+            {t.register}
           </Link>
         </nav>
       );
@@ -34,11 +36,11 @@ export function UserMenu() {
     case "error":
       return (
         <div className="flex items-center gap-3">
-          <p role="alert" className="text-red-700">
-            ตรวจสอบการเข้าสู่ระบบไม่สำเร็จ
+          <p role="alert" className="text-red-700 dark:text-red-300">
+            {t.authCheckFailed}
           </p>
           <button type="button" onClick={retry} className={outlineButton}>
-            ลองใหม่
+            {t.retry}
           </button>
         </div>
       );
@@ -51,9 +53,10 @@ export function UserMenu() {
  * @returns the email, the button and any logout error
  */
 function SignedIn({ user }: { user: User }) {
+  const t = useMessages();
   const { logOut } = useAuth();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   /**
    * Logs out and reports a failure next to the button.
@@ -65,7 +68,7 @@ function SignedIn({ user }: { user: User }) {
     try {
       await logOut();
     } catch (err) {
-      setError(logoutMessage(err));
+      setError(err);
     } finally {
       setPending(false);
     }
@@ -74,15 +77,15 @@ function SignedIn({ user }: { user: User }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
       <Link to="/cart" className={link}>
-        ตะกร้า
+        {t.cart}
       </Link>
-      <span className="break-all text-stone-600">{user.email}</span>
+      <span className="break-all text-stone-600 dark:text-stone-400">{user.email}</span>
       <button type="button" onClick={handleLogOut} disabled={pending} className={outlineButton}>
-        {pending ? "กำลังออก…" : "ออกจากระบบ"}
+        {pending ? t.loggingOut : t.logOut}
       </button>
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error}
+      {error !== null && (
+        <p role="alert" className="text-red-700 dark:text-red-300">
+          {logoutMessage(error, t)}
         </p>
       )}
     </div>

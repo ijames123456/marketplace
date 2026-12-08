@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { ProductResults } from "./ProductResults";
+import { useMessages } from "../shared/preferences";
 import { button, focusRing, input, surface } from "../shared/ui";
 
 /**
@@ -8,6 +9,7 @@ import { button, focusRing, input, surface } from "../shared/ui";
  * @returns the form and a ProductResults for the current q and in_stock
  */
 export function ProductListPage() {
+  const t = useMessages();
   // The URL, not component state, owns the search: it survives Back, refresh and
   // sharing the link, while useState dies when this page unmounts.
   const [params, setParams] = useSearchParams();
@@ -65,14 +67,14 @@ export function ProductListPage() {
         {/* A controlled input is v-model written out by hand. */}
         <input
           className={`${input} sm:w-auto sm:flex-1`}
-          aria-label="ค้นหาสินค้า"
-          placeholder="ค้นหาสินค้า"
+          aria-label={t.searchProducts}
+          placeholder={t.searchProducts}
           maxLength={100}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
         <button type="submit" className={button}>
-          ค้นหา
+          {t.search}
         </button>
         <label className="flex min-h-10 items-center gap-2">
           <input
@@ -81,7 +83,7 @@ export function ProductListPage() {
             checked={inStock}
             onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")}
           />
-          เฉพาะที่มีของ
+          {t.inStockOnly}
         </label>
       </form>
       {/* A new key throws the old component away, so items and cursor reset. */}
