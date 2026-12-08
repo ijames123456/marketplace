@@ -28,6 +28,14 @@ go run ./cmd/api          # in-memory store: data is lost on exit
 curl 'localhost:8080/products?in_stock=true'
 ```
 
+## Run everything
+
+```bash
+scripts/dev.sh    # database, API and web UI; Ctrl+C stops the API and web UI
+```
+
+Uses PostgreSQL on port 5433; set `DB_PORT` to change it. Run `npm ci` in `web/` after dependencies change.
+
 ## Run with PostgreSQL
 
 Requires Docker, `psql` and bash (Git Bash on Windows).
