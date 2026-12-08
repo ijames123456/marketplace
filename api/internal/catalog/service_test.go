@@ -144,11 +144,11 @@ func assertLimitRejected(t *testing.T, svc *Service, limit int) {
 	}
 }
 
-// TestCreateProductValidation checks that a product breaking three rules
+// TestAddProductValidation checks that a product breaking three rules
 // returns one *ValidationError with three fields. t is the test.
-func TestCreateProductValidation(t *testing.T) {
+func TestAddProductValidation(t *testing.T) {
 	svc := newTestService()
-	err := svc.CreateProduct(context.Background(), Product{ID: "bad", Name: " ", Price: 0, Stock: -1})
+	_, err := svc.AddProduct(context.Background(), NewProduct{Name: " ", Price: 0, Stock: -1})
 
 	var ve *ValidationError
 	if !errors.As(err, &ve) {

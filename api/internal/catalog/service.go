@@ -106,19 +106,6 @@ func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, err
 	return page, nil
 }
 
-// CreateProduct validates and stores a new product.
-// p is stored as given, including its ID. It returns a *ValidationError, the
-// wrapped Repository error, or nil.
-func (s *Service) CreateProduct(ctx context.Context, p Product) error {
-	if err := p.Validate(); err != nil {
-		return err // already a *ValidationError; no extra context needed
-	}
-	if err := s.repo.Save(ctx, p); err != nil {
-		return fmt.Errorf("save product %q: %w", p.ID, err)
-	}
-	return nil
-}
-
 // NewProduct is the input for AddProduct. It has no ID: the server assigns it.
 type NewProduct struct {
 	Name        string
