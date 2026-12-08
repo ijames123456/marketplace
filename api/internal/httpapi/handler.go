@@ -35,7 +35,7 @@ func NewHandler(svc *catalog.Service, logger *slog.Logger, requestTimeout time.D
 
 	// First in the list = outermost. The ID must exist before the logger runs,
 	// and the logger must sit outside recoverer so it also records panics as 500.
-	return chain(mux,
+	return chain(withProblemFallback(mux),
 		withRequestID,
 		logging(logger),
 		recoverer(logger),

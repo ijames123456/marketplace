@@ -24,7 +24,7 @@ last_verified: 2026-12-05
 |---|---|
 | โค้ดทั้งหมดในบทนี้ | ✅ `go vet`, `gofmt`, `go test -race -count=3` ผ่าน (แพ็กเกจ `catalog`, `httpapi`) |
 | `curl` กับ server จริง (201, 422, 400, 415, 413) | ✅ รันจริง ผลในหัวข้อ 6 คือ output ที่จับมา |
-| เฉลย Exercise | ✅ รันจริงในสำเนาแยก |
+| เฉลย Exercise | ✅ ใส่ใน `api/` แล้วตามคำขอผู้เรียน (8 ธ.ค. 2026) |
 | `openapi.yaml` | ⚠️ ตรวจแค่ว่า YAML อ่านได้, `$ref` ไม่ขาด, และ method+path ตรงกับ `HandleFunc` ในโค้ดทุกตัว **ยังไม่ได้รันผ่านตัวตรวจ OpenAPI จริง** (ใน sandbox ไม่มี) |
 | `cmd/api` และ `internal/postgres` | ⚠️ ยัง build ไม่ผ่านจนกว่าคุณจะ `go get` pgx (ค้างจากบทที่ 3) ผมรันบทนี้ด้วย server ชั่วคราวแบบ memory store ที่ลบทิ้งแล้ว บนเครื่องคุณใช้ `go run ./cmd/api` ได้หลัง `go get` |
 
@@ -225,7 +225,7 @@ if p.Price > MaxPrice {
 
 `openapi.yaml`: เพิ่ม `maximum: 100000000` ใน `price_satang` ของ `CreateProductRequest`
 
-ผลที่รัน: 100000000 → 201, 100000001 → 422 ✓ (เฉลยนี้ **ไม่ได้ใส่ใน `api/`** เพื่อให้คุณทำเอง)
+ผลที่รัน: 100000000 → 201, 100000001 → 422 ✓ (ใส่ใน `api/` แล้วตามคำขอผู้เรียน (8 ธ.ค. 2026))
 </details>
 
 ## 10. Knowledge Check

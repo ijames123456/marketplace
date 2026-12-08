@@ -3,10 +3,10 @@
 > อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: ยืนยัน pgx + PostgreSQL บนเครื่องผู้เรียน
 
 ## Current
-- Week: 1
-- Phase: Go Backend
+- Week: 2
+- Phase: Frontend (React)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–6 เสร็จ; Go+pgx และ checklist 5.7 ของบทที่ 3 ยืนยันบนเครื่องผู้เรียนแล้ว (8 ธ.ค. 2026) · เหลือ Exercise ของผู้เรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026)
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -68,12 +68,14 @@
 
 - [x] บทที่ 6 ปิด W1 (lessons/w1-06-week1-wrapup.md): ตรวจโค้ดตัวเอง พบบั๊ก SearchProducts นับ query เป็นไบต์ (ไทยถูกปฏิเสธผิด) → แก้ด้วย RuneCountInString + test (ล้มก่อน/ผ่านหลัง); เพิ่ม scripts/verify.sh (PASS/FAIL/SKIP แยกกัน; ทดสอบกิ่งไม่มี pgx แล้ว)
 - [x] Checkpoint W1: `go test -race ./...` ผ่านทุกแพ็กเกจ; checklist 5.7 ผ่าน (ขั้น 12 ปิด process ด้วย kill ไม่ใช่ Ctrl+C); Platform ข้าม
+- [x] บทที่ 7 React เทียบ Vue (lessons/w2-07-react-product-list.md) + web/: ค้นหา, in_stock, โหลดเพิ่ม — test 3 กรณีและ build ผ่าน; ดูหน้าจริงกับ Go API ใน Edge headless (ปุ่มโหลดเพิ่มยังไม่ได้ลองกับ API จริง)
 
 ## In Progress
-- [ ] ผู้เรียนทำ Exercise: บทที่ 1 ReserveStock · บทที่ 2 Problem Details สำหรับ 404/405 · บทที่ 4 ขอบเขตราคา · บทที่ 5 จำกัดความยาว cursor (เฉลยทดสอบแล้ว ไม่ได้ใส่ใน api/)
+- [x] Exercise บทที่ 7 (debounce 300 ms) — Claude ใส่ใน web/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); test 4 กรณีและ build ผ่าน
+- [x] Exercise บทที่ 1, 2, 4, 5 — Claude ใส่ใน api/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 ## Next
-2. บทที่ 7 (W2) — TypeScript + React เทียบ Vue: หน้ารายการสินค้า + next_cursor (ไม่พึ่ง pgx; ต้องใช้ Node บนเครื่องผู้เรียน — npm ใน sandbox ติดตั้งไม่ได้) · Integration test กับ Postgres (W2, 3 ชม.) รอ pgx
+2. บทที่ 8 (W2): หน้ารายละเอียดสินค้า + Router หรือ contract test ของ OpenAPI
 3. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
 
 ## Open Questions
@@ -95,8 +97,8 @@
 - keyset เรียงด้วย id เท่านั้น (ยังเรียงตามราคา/ชื่อไม่ได้); ไม่มียอดรวมทั้งหมด (ตั้งใจ)
 - openapi.yaml ไม่มี contract test เทียบกับพฤติกรรมจริง (ทำใน W2)
 - ตรวจ unknown field ใน decode.go อิงข้อความ error ของ encoding/json (เปราะ; มี test จับ)
-- Validate ยังไม่จำกัดค่าสูงสุดของ price/stock (Exercise บทที่ 4)
-- ServeMux ตอบ 404/405 เป็น text/plain จนกว่าผู้เรียนทำ Exercise บทที่ 2 (ตั้งใจให้เป็น Exercise)
+- Validate ยังไม่จำกัดค่าสูงสุดของ stock (price จำกัดแล้ว 100,000,000 สตางค์)
+- **ReserveStock ไม่ปลอดภัยเมื่อเรียกพร้อมกัน (ขายเกินได้)** — ห้ามเปิดผ่าน HTTP/MCP ก่อนทำ atomic update ใน W3
 
 ## File Map
 | ไฟล์ | หน้าที่ |
@@ -114,6 +116,8 @@
 | lessons/w1-05-pagination.md | บทที่ 5 |
 | lessons/w1-06-week1-wrapup.md | บทที่ 6 |
 | api/scripts/verify.sh | ตรวจรวม: gofmt, vet, test -race, (+ฐานข้อมูล) แยก PASS/FAIL/SKIP |
+| web/ | React + TypeScript (Vite) หน้ารายการสินค้า |
+| lessons/w2-07-react-product-list.md | บทที่ 7 |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
 | api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |

@@ -259,7 +259,7 @@ if err != nil || len(b) == 0 || len(b) > maxCursorBytes {
 
 test: `decodeCursor(encodeCursor(strings.Repeat("a", 64)))` ไม่มี error; ที่ 65 ได้ `errBadCursor` ผลที่รัน: ผ่าน
 
-(ข้อสังเกต: ในทางปฏิบัติ server ก็จำกัดขนาดบรรทัด request/header อยู่แล้ว เฉลยนี้เป็นการป้องกันหลายชั้น และ **ไม่ได้ใส่ใน `api/`** เพื่อให้คุณทำเอง)
+(ข้อสังเกต: ในทางปฏิบัติ server ก็จำกัดขนาดบรรทัด request/header อยู่แล้ว เฉลยนี้เป็นการป้องกันหลายชั้น และใส่ใน `api/` แล้วตามคำขอผู้เรียน (8 ธ.ค. 2026))
 </details>
 
 ## 11. Knowledge Check

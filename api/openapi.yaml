@@ -52,7 +52,7 @@ paths:
         - name: cursor
           in: query
           description: The next_cursor of a previous response. Omit for the first page.
-          schema: { type: string }
+          schema: { type: string, maxLength: 86 }
       responses:
         "200":
           description: One page of matching products. An empty array when none match.
@@ -130,7 +130,7 @@ components:
       properties:
         name: { type: string, maxLength: 200, description: "Not blank after trimming." }
         description: { type: string, maxLength: 2000 }
-        price_satang: { type: integer, format: int64, exclusiveMinimum: 0 }
+        price_satang: { type: integer, format: int64, exclusiveMinimum: 0, maximum: 100000000 }
         stock: { type: integer, minimum: 0, default: 0 }
     Problem:
       type: object

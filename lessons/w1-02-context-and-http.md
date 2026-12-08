@@ -417,7 +417,7 @@ Access log (JSON ต่อบรรทัด — ค่า request_id ตรง�
 
 เป้าหมาย: ทำให้**ทุก** response ที่ไม่ใช่ 2xx เป็น `application/problem+json`
 
-1. เขียน test ก่อน (ให้ล้มเหลวก่อนแก้): `GET /nothing` ต้องได้ 404 + `application/problem+json`; `POST /products` ต้องได้ 405 + `application/problem+json` + header `Allow: GET, HEAD`; `GET /products/p1` ยังต้องได้ 200
+1. เขียน test ก่อน (ให้ล้มเหลวก่อนแก้): `GET /nothing` ต้องได้ 404 + `application/problem+json`; `DELETE /products` ต้องได้ 405 + `application/problem+json` + header `Allow: GET, HEAD, POST` (ก่อนบทที่ 4 คือ `GET, HEAD`); `GET /products/p1` ยังต้องได้ 200
 2. สร้าง `internal/httpapi/fallback.go` ที่มี `withProblemFallback(mux *http.ServeMux) http.Handler` แล้วเปลี่ยน `chain(mux, ...)` เป็น `chain(withProblemFallback(mux), ...)`
 3. ใบ้: `mux.Handler(r)` คืน `(handler, pattern)` และ **pattern เป็นค่าว่างเมื่อไม่มี route ที่ตรง** ส่วนการแยก 404 กับ 405 ลองถาม mux ซ้ำโดยเปลี่ยน method ของ request สำเนา (`r.Clone`)
 
@@ -482,15 +482,15 @@ func TestUnknownRouteAndWrongMethodUseProblemDetails(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/products", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/products", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want 405", rec.Code)
 	}
 	if rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Errorf("Content-Type = %q", rec.Header().Get("Content-Type"))
 	}
-	if got := rec.Header().Get("Allow"); got != "GET, HEAD" {
-		t.Errorf("Allow = %q, want %q", got, "GET, HEAD")
+	if got := rec.Header().Get("Allow"); got != "GET, HEAD, POST" {
+		t.Errorf("Allow = %q, want %q", got, "GET, HEAD, POST")
 	}
 	if rec := get(h, "/products/p1"); rec.Code != http.StatusOK {
 		t.Errorf("GET /products/p1 = %d", rec.Code)

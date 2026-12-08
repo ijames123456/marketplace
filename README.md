@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) works. Web UI, auth, cart, MCP, agent and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a product list page (React) work. Auth, cart, MCP, agent and payment are not built yet.
 
 > ⚠️ There is no authentication or rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -46,6 +46,20 @@ If port 5432 is taken, run `DB_PORT=5433 docker compose up -d --wait db` and cha
 [api/.env.example](api/.env.example) lists these variables.
 
 Server flags: `-addr` (default `:8080`), `-store memory|postgres`.
+
+## Web UI
+
+Requires Node 22.12 or later. Start the API first, then:
+
+```bash
+cd web
+npm install
+npm run dev      # open the URL Vite prints
+npm test
+npm run build
+```
+
+The dev server forwards `/api` to `http://localhost:8080`; set `API_URL` to use another address.
 
 ## API
 

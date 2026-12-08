@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This is a **learning project**: the learner knows Vue and is learning Go and React through the capstone in `api/`.
+This is a **learning project**: the learner knows Vue and is learning Go and React through the capstone in `api/` (Go) and `web/` (React).
 
 @CONTEXT.md
 
@@ -11,7 +11,7 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 ## How to work
 - Reply to the learner and write lessons in Thai. Code and comments in `api/` are in English.
 - README.md, CONTEXT.md and CLAUDE.md are written in English.
-- **Do not put solutions to the learner's exercises in `api/`** (listed under "In Progress" in PROJECT_STATE) unless the learner asks.
+- **Do not put solutions to the learner's exercises in `api/` or `web/`** (listed under "In Progress" in PROJECT_STATE) unless the learner asks.
 - Code comments explain "why" for teaching purposes; keep that style.
 - Report faithfully: separate what was run, what was not run, and what was skipped.
 
@@ -22,6 +22,9 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
   - No gcc: run `-race` in the `golang:1.25` image (command in README).
   - Port 5432 belongs to another project. **Do not stop that container**; use `DB_PORT=5433`.
   - Run `scripts/*.sh` with Git Bash, not the WSL `bash`.
+
+## Commands (in `web/`)
+- `npm test` · `npm run build` (includes the type check)
 
 ## Code rules
 - A change in API behaviour must also update `openapi.yaml` (there is no contract test yet).

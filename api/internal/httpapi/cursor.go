@@ -17,6 +17,9 @@ import (
 
 var errBadCursor = errors.New("bad cursor")
 
+// maxCursorBytes bounds the decoded cursor. Our IDs are 34 bytes.
+const maxCursorBytes = 64
+
 func encodeCursor(afterID string) string {
 	if afterID == "" {
 		return ""
@@ -29,7 +32,7 @@ func decodeCursor(cursor string) (string, error) {
 		return "", nil // no cursor = first page
 	}
 	b, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil || len(b) == 0 {
+	if err != nil || len(b) == 0 || len(b) > maxCursorBytes {
 		return "", errBadCursor
 	}
 	return string(b), nil

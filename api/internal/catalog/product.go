@@ -18,6 +18,9 @@ const (
 // Integers avoid floating-point rounding errors with prices.
 type Money int64
 
+// MaxPrice (1,000,000 baht) catches typos and keeps later totals far from int64 overflow.
+const MaxPrice = Money(100_000_000)
+
 // Product is a catalog item.
 type Product struct {
 	ID          string
@@ -48,6 +51,9 @@ func (p Product) Validate() error {
 	}
 	if p.Price <= 0 {
 		problems = append(problems, FieldError{Field: "price", Message: "must be greater than 0"})
+	}
+	if p.Price > MaxPrice {
+		problems = append(problems, FieldError{Field: "price", Message: "must be at most 100000000 satang"})
 	}
 	if p.Stock < 0 {
 		problems = append(problems, FieldError{Field: "stock", Message: "must not be negative"})
