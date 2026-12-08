@@ -176,6 +176,24 @@ test("a checkbox ticked while the debounce is waiting stays ticked", async () =>
   expect(new URL(mock.mock.lastCall![0], "http://x").searchParams.get("in_stock")).toBe("true");
 });
 
+test("the header link clears the search, in the box too", async () => {
+  stubFetch(() => reply({ items: [], next_cursor: null }));
+  renderApp("/?q=usb");
+
+  fireEvent.click(screen.getByRole("link", { name: "Marketplace" }));
+
+  await vi.waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("ค้นหาสินค้า").value).toBe(""));
+});
+
+test("the page-not-found message links to the product list", async () => {
+  stubFetch(() => reply({ items: [], next_cursor: null }));
+  renderApp("/nothing/here");
+
+  fireEvent.click(screen.getByRole("link", { name: "ไปหน้ารายการสินค้า" }));
+
+  await screen.findByLabelText("ค้นหาสินค้า");
+});
+
 test("the link back from a product keeps the search", async () => {
   const item = product("p1", "First");
   vi.stubGlobal(

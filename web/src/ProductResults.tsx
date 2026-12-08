@@ -1,5 +1,7 @@
 import { Link, useLocation } from "react-router";
+import type { Product } from "./api";
 import { formatSatang } from "./format";
+import { Loading, LoadError, Notice, outlineButton, StockBadge, surface } from "./ui";
 import { useProducts } from "./useProducts";
 
 /**
@@ -15,31 +17,57 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
 
   return (
     <section>
-      {status === "ready" && items.length === 0 && <p>ไม่พบสินค้า</p>}
+      {status === "ready" && items.length === 0 && (
+        <Notice>
+          <p>ไม่พบสินค้า</p>
+        </Notice>
+      )}
 
-      <ul className="products">
+      {/* role="list": Safari drops list semantics when the markers are styled away. */}
+      <ul role="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((p) => (
           // key must identify the item, not its position.
-          <li key={p.id}>
-            <h2>
-              {/* <Link> is <router-link>: it changes the URL without reloading the page. */}
-              <Link to={`/products/${encodeURIComponent(p.id)}`} state={{ search }}>{p.name}</Link>
-            </h2>
-            {/* {text} is escaped by React, like {{ }} in Vue. */}
-            <p>{p.description}</p>
-            <strong>{formatSatang(p.price_satang)}</strong>
-            <span>{p.in_stock ? `เหลือ ${p.stock}` : "สินค้าหมด"}</span>
-          </li>
+          <ProductCard key={p.id} product={p} search={search} />
         ))}
       </ul>
 
-      {status === "loading" && <p role="status">กำลังโหลด…</p>}
-      {status === "error" && (
-        <p role="alert">
-          โหลดไม่สำเร็จ: {error} <button onClick={retry}>ลองใหม่</button>
-        </p>
+      {status === "loading" && <Loading />}
+      {status === "error" && <LoadError error={error} onRetry={retry} />}
+      {status === "ready" && hasMore && (
+        <button onClick={loadMore} className={`${outlineButton} mx-auto mt-6 block w-full sm:w-auto`}>
+          โหลดเพิ่ม
+        </button>
       )}
-      {status === "ready" && hasMore && <button onClick={loadMore}>โหลดเพิ่ม</button>}
     </section>
+  );
+}
+
+/**
+ * One product in the grid. The whole card is clickable.
+ * @param props.product - the product to show
+ * @param props.search - the list's query string, passed on so the detail page can link back
+ * @returns a list item
+ */
+function ProductCard({ product: p, search }: { product: Product; search: string }) {
+  return (
+    <li className={`${surface} relative flex flex-col gap-2 p-4 hover:shadow-md`}>
+      <h2 className="font-semibold">
+        {/* <Link> is <router-link>: it changes the URL without reloading the page. */}
+        {/* The ::after box stretches the click area over the card; the link's name stays the product name. */}
+        <Link
+          to={`/products/${encodeURIComponent(p.id)}`}
+          state={{ search }}
+          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-indigo-600"
+        >
+          {p.name}
+        </Link>
+      </h2>
+      {/* {text} is escaped by React, like {{ }} in Vue. */}
+      <p className="line-clamp-2 text-stone-600">{p.description}</p>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-lg tabular-nums">{formatSatang(p.price_satang)}</strong>
+        <StockBadge product={p} />
+      </div>
+    </li>
   );
 }

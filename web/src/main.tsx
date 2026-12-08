@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import "@fontsource-variable/noto-sans-thai";
 import "./styles.css";
 
 // StrictMode runs every effect twice in development (mount, clean up, mount)
