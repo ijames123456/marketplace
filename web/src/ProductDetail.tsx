@@ -1,5 +1,7 @@
 import { Link, useLocation, useParams } from "react-router";
+import type { Product } from "./api";
 import { formatSatang } from "./format";
+import { link, Loading, LoadError, Notice, StockBadge, surface } from "./ui";
 import { useProduct } from "./useProduct";
 
 /**
@@ -15,8 +17,10 @@ export function ProductDetailPage() {
   // The key forces a fresh one, so the previous product never flashes.
   return (
     <>
-      <p>
-        <Link to={{ pathname: "/", search }}>← กลับไปรายการสินค้า</Link>
+      <p className="mb-4">
+        <Link to={{ pathname: "/", search }} className={link}>
+          <span aria-hidden="true">← </span>กลับไปรายการสินค้า
+        </Link>
       </p>
       <ProductDetail key={id} id={id} />
     </>
@@ -33,27 +37,32 @@ function ProductDetail({ id }: { id: string }) {
 
   switch (state.status) {
     case "loading":
-      return <p role="status">กำลังโหลด…</p>;
+      return <Loading />;
     case "missing":
-      return <p>ไม่พบสินค้านี้</p>;
+      return (
+        <Notice>
+          <p>ไม่พบสินค้านี้</p>
+        </Notice>
+      );
     case "error":
-      return (
-        <p role="alert">
-          โหลดไม่สำเร็จ: {state.error} <button onClick={retry}>ลองใหม่</button>
-        </p>
-      );
-    case "ready": {
-      const p = state.product;
-      return (
-        <article>
-          <h2>{p.name}</h2>
-          <p>{p.description}</p>
-          <p>
-            <strong>{formatSatang(p.price_satang)}</strong>
-          </p>
-          <p>{p.in_stock ? `เหลือ ${p.stock}` : "สินค้าหมด"}</p>
-        </article>
-      );
-    }
+      return <LoadError error={state.error} onRetry={retry} />;
+    case "ready":
+      return <ProductArticle product={state.product} />;
   }
+}
+
+/**
+ * The full view of a loaded product.
+ * @param props.product - the product to show
+ * @returns an article with name, price, stock and description
+ */
+function ProductArticle({ product: p }: { product: Product }) {
+  return (
+    <article className={`${surface} flex flex-col items-start gap-3 p-6`}>
+      <h2 className="text-2xl font-bold">{p.name}</h2>
+      <p className="text-3xl font-bold text-indigo-600 tabular-nums">{formatSatang(p.price_satang)}</p>
+      <StockBadge product={p} />
+      <p className="whitespace-pre-line text-stone-600">{p.description}</p>
+    </article>
+  );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
-import { Route, Routes, useSearchParams } from "react-router";
+import { Link, Route, Routes, useSearchParams } from "react-router";
 import { ProductDetailPage } from "./ProductDetail";
 import { ProductResults } from "./ProductResults";
+import { button, container, focusRing, link, Notice, surface } from "./ui";
 
 /**
  * The route table. The router itself is added outside (main.tsx or a test).
@@ -9,14 +10,47 @@ import { ProductResults } from "./ProductResults";
  */
 export function App() {
   return (
-    <main>
-      <h1>Marketplace</h1>
-      <Routes>
-        <Route path="/" element={<ProductListPage />} />
-        <Route path="/products/:id" element={<ProductDetailPage />} />
-        <Route path="*" element={<p>ไม่พบหน้านี้</p>} />
-      </Routes>
-    </main>
+    <>
+      <Header />
+      <main className={`${container} py-6`}>
+        <Routes>
+          <Route path="/" element={<ProductListPage />} />
+          <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="*" element={<UnknownPage />} />
+        </Routes>
+      </main>
+    </>
+  );
+}
+
+/**
+ * The bar shown on every page.
+ * @returns the header with the site name, which links to /
+ */
+function Header() {
+  return (
+    <header className="border-b border-stone-200 bg-white">
+      <h1 className={`${container} py-3 text-xl font-bold`}>
+        <Link to="/" className={`inline-block py-1.5 ${focusRing}`}>
+          Marketplace
+        </Link>
+      </h1>
+    </header>
+  );
+}
+
+/**
+ * What any URL without a route shows.
+ * @returns the message and a link to /
+ */
+function UnknownPage() {
+  return (
+    <Notice>
+      <p>ไม่พบหน้านี้</p>
+      <Link to="/" className={link}>
+        ไปหน้ารายการสินค้า
+      </Link>
+    </Notice>
   );
 }
 
@@ -68,18 +102,19 @@ function ProductListPage() {
 
   return (
     <>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className={`${surface} mb-6 flex flex-wrap items-center gap-3 p-4`}>
         {/* A controlled input is v-model written out by hand. */}
         <input
+          className={`min-h-10 w-full rounded-lg border border-stone-300 px-3 sm:w-auto sm:flex-1 ${focusRing}`}
           aria-label="ค้นหาสินค้า"
           placeholder="ค้นหาสินค้า"
           maxLength={100}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit">ค้นหา</button>
-        <label>
-          <input type="checkbox" checked={inStock} onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")} />
+        <button type="submit" className={button}>ค้นหา</button>
+        <label className="flex min-h-10 items-center gap-2">
+          <input className={`size-4 accent-indigo-600 ${focusRing}`} type="checkbox" checked={inStock} onChange={(e) => setParam("in_stock", e.target.checked ? "true" : "")} />
           เฉพาะที่มีของ
         </label>
       </form>

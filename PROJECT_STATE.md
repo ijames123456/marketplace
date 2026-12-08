@@ -78,6 +78,7 @@
 
 - [x] บทที่ 10 ตัดสต็อกแบบ atomic (lessons/w3-10-atomic-stock.md): Repository.ReserveStock (breaking change ของ interface) + contract test พร้อมกัน — gofmt, vet, test, integration test `-count=10` และ `-race -count=3` (docker + ฐานข้อมูล) ผ่าน
 - [x] Refactor ตามกฎใหม่ใน CLAUDE.md (doc comment ทุกฟังก์ชัน + ห้าม nesting) ทั้ง api/ และ web/src (เพิ่ม web/src/abortable.ts) — ไม่เปลี่ยนพฤติกรรม: gofmt, vet, test, integration (DB_PORT 5433, `-count=10`), `-race -count=3` (docker + ฐานข้อมูล), npm test 9 กรณีและ build ผ่าน; ชื่อ test/subtest ตรงกับก่อน refactor ครบ 158 (+58 integration); โค้ดที่ยกมาในบทที่ 1, 2, 3, 5, 8, 9, 10 ยังเป็นแบบเก่า
+- [x] ปรับดีไซน์ web/ ด้วย Tailwind CSS 4.3.5 + ฟอนต์ Noto Sans Thai (self-host) ตาม DESIGN.md — npm test 11 กรณีและ build ผ่าน; **ยังไม่ได้ตรวจหน้าตาในเบราว์เซอร์**
 
 ## In Progress
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
@@ -132,6 +133,7 @@
 | lessons/w1-06-week1-wrapup.md | บทที่ 6 |
 | api/scripts/verify.sh | ตรวจรวม: gofmt, vet, test -race, (+ฐานข้อมูล) แยก PASS/FAIL/SKIP |
 | web/ | React + TypeScript (Vite) หน้ารายการสินค้า |
+| DESIGN.md | กติกาดีไซน์ของ web/ (สี ฟอนต์ layout accessibility) |
 | lessons/w2-07-react-product-list.md | บทที่ 7 |
 | lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
 | lessons/w2-09-react-router-product-detail.md | บทที่ 9 |
