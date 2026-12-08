@@ -38,7 +38,7 @@ scripts/dev.sh    # database, API and web UI; then open http://localhost:5173
 
 Ctrl+C stops the API and web UI. The database keeps running; stop it with `docker compose down` in `api/`.
 
-Uses PostgreSQL on port 5433; set `DEV_DB_PORT` to change it. The script ignores `DB_PORT` and `DATABASE_URL`. Run `npm ci` in `web/` after dependencies change.
+Uses PostgreSQL on port 5433; set `DEV_DB_PORT` to change it. The script ignores `DB_PORT` and `DATABASE_URL`. There is only one database container: another port, or running from another checkout such as a git worktree, recreates it (data is kept). Run `npm ci` in `web/` after dependencies change.
 
 ## Run with PostgreSQL
 

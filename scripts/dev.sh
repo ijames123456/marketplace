@@ -5,8 +5,14 @@
 #   scripts/dev.sh                      # PostgreSQL on port 5433
 #   DEV_DB_PORT=5434 scripts/dev.sh     # another port
 #
+# There is one database container (api-db-1). Another port, or another checkout
+# such as a git worktree, makes compose recreate it; the data is kept.
+#
 # Needs Docker, psql, Go, Node and bash 4.3 or later (Git Bash on Windows).
 set -euo pipefail
+
+# Fail before touching the database, not at "wait -n" on the last line.
+(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 403 )) || { echo "dev.sh needs bash 4.3 or later" >&2; exit 1; }
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # This script writes migrations and seed data, so it never takes DB_PORT or
