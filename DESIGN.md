@@ -2,7 +2,7 @@
 
 Visual rules for `web/`. Domain words come from [CONTEXT.md](CONTEXT.md).
 
-**Status: implemented in `web/`.** `npm test` and `npm run build` pass. List, detail and not-found pages were screenshotted in headless Chromium at 375px and 1280px. The register page (375px) and the logged-in header (1280px) were screenshotted in headless Chrome. Not checked: screen reader, Safari, forced colors, a full keyboard pass.
+**Status: implemented in `web/`.** `npm test` and `npm run build` pass. List, detail and not-found pages were screenshotted in headless Chromium at 375px and 1280px. The register page (375px) and the logged-in header (1280px) were screenshotted in headless Chrome. The cart page was screenshotted at 375px and 1280px in headless Chrome. Not checked: screen reader, Safari, forced colors, a full keyboard pass.
 
 ## Stack
 - Tailwind CSS v4 through `@tailwindcss/vite`; no `tailwind.config.js`, no PostCSS config.
@@ -49,7 +49,9 @@ Use one accent color. Every text pair must meet WCAG AA contrast, and input bord
 | Empty and not found | Centered box with dashed border. The unknown-URL page also links to `/` |
 | Error | `role="alert"` box with a retry button inside |
 | Register and log in | One centered card (`max-w-md`). Field errors under their input; other errors above the form. Above the form: a green notice after registering, or an amber warning when the login state cannot be checked. Button disabled while sending |
-| User menu | Links when logged out; email and outlined log-out button when logged in |
+| Cart | One card: lines with −/+, subtotal and an outlined remove button; total at the bottom. All controls disabled while a change is sent. Amber warning when quantity exceeds stock |
+| Add to cart | On product detail: quantity select and primary button; green notice on success. Hidden when out of stock; a login link when logged out |
+| User menu | Links when logged out; cart link, email and outlined log-out button when logged in |
 
 ## Shared components (`web/src/shared/ui.tsx`)
 - `LoadError`: error message and retry button.

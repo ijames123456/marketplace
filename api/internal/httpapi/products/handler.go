@@ -31,29 +31,8 @@ func (h *Handler) Routes(mux *http.ServeMux, requireUser func(http.HandlerFunc) 
 
 // ---- JSON shapes (the public contract) --------------------------------------
 
-// Product is what clients see. It is NOT catalog.Product: the domain type
-// can change without breaking the API, and the unit is spelled out in the
-// field name so humans and AI agents cannot mistake satang for baht.
-type Product struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	PriceSatang int64  `json:"price_satang"`
-	Stock       int    `json:"stock"`
-	InStock     bool   `json:"in_stock"`
-}
-
-// toDTO converts the domain product p into its public JSON shape.
-func toDTO(p catalog.Product) Product {
-	return Product{
-		ID:          p.ID,
-		Name:        p.Name,
-		Description: p.Description,
-		PriceSatang: int64(p.Price),
-		Stock:       p.Stock,
-		InStock:     p.InStock(),
-	}
-}
+// Product is the public shape of a product.
+type Product = httpx.Product
 
 // ListResponse wraps the array in an object so pagination fields can sit
 // beside it. next_cursor is null on the last page.
@@ -97,7 +76,7 @@ func (h *Handler) listProducts(w http.ResponseWriter, r *http.Request) {
 
 	items := make([]Product, 0, len(page.Items)) // never nil -> JSON [] not null
 	for _, p := range page.Items {
-		items = append(items, toDTO(p))
+		items = append(items, httpx.ToProduct(p))
 	}
 	resp := ListResponse{Items: items}
 	if c := encodeCursor(page.NextAfter); c != "" {
@@ -153,7 +132,7 @@ func (h *Handler) getProduct(w http.ResponseWriter, r *http.Request) {
 		h.rsp.Error(w, r, err)
 		return
 	}
-	h.rsp.JSON(w, r, http.StatusOK, toDTO(p))
+	h.rsp.JSON(w, r, http.StatusOK, httpx.ToProduct(p))
 }
 
 // createProductRequest is the JSON body of POST /products. There is no id (the
@@ -186,5 +165,5 @@ func (h *Handler) createProduct(w http.ResponseWriter, r *http.Request) {
 
 	// 201 Created + Location tells the client where the new resource lives.
 	w.Header().Set("Location", "/products/"+p.ID)
-	h.rsp.JSON(w, r, http.StatusCreated, toDTO(p))
+	h.rsp.JSON(w, r, http.StatusCreated, httpx.ToProduct(p))
 }

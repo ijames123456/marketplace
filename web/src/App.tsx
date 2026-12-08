@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthProvider";
 import { LoginPage, RegisterPage } from "./auth/AuthPages";
+import { CartPage } from "./cart/CartPage";
 import { ProductDetailPage } from "./products/ProductDetailPage";
 import { ProductListPage } from "./products/ProductListPage";
 import { container, focusRing, link, Notice } from "./shared/ui";
@@ -19,6 +20,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<ProductListPage />} />
           <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="/cart" element={<CartPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="*" element={<UnknownPage />} />

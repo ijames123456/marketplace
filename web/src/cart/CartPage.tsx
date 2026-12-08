@@ -1,0 +1,160 @@
+import { Link } from "react-router";
+import { maxQuantity, type CartLine } from "../api/cart";
+import { useAuth } from "../auth/AuthProvider";
+import { formatSatang } from "../shared/format";
+import type { LoginState } from "../shared/routerState";
+import { alertBox, link, Loading, LoadError, Notice, outlineButton, surface } from "../shared/ui";
+import { useCart } from "./useCart";
+
+/**
+ * The /cart page. What it shows depends on who is logged in.
+ * @returns the heading and the loading, logged-out, error or cart view
+ */
+export function CartPage() {
+  return (
+    <>
+      <h2 className="mb-4 text-2xl/relaxed font-bold">ตะกร้าสินค้า</h2>
+      <CartForUser />
+    </>
+  );
+}
+
+/**
+ * @returns the view that matches the auth state
+ */
+function CartForUser() {
+  const { state, retry } = useAuth();
+  switch (state.status) {
+    case "loading":
+      return <Loading />;
+    case "error":
+      return <LoadError error="ตรวจสอบการเข้าสู่ระบบไม่ได้" onRetry={retry} />;
+    case "anonymous":
+      return (
+        <Notice>
+          <Link to="/login" state={{ from: "/cart" } satisfies LoginState} className={link}>
+            เข้าสู่ระบบเพื่อดูตะกร้า
+          </Link>
+        </Notice>
+      );
+    case "user":
+      // The key throws the old cart away when another user logs in, so one
+      // user's cart never flashes for the next.
+      return <CartView key={state.user.id} />;
+  }
+}
+
+/**
+ * Loads and shows the cart of the logged-in user.
+ * @returns a loading, error, empty or list view
+ */
+function CartView() {
+  const { state, retry, pending, changeError, setQuantity, remove } = useCart();
+
+  if (state.status === "loading") return <Loading />;
+  if (state.status === "error") return <LoadError error={state.error} onRetry={retry} />;
+
+  const { items, total_satang } = state.cart;
+  return (
+    <>
+      {changeError && (
+        <p role="alert" className={`${alertBox} mb-4`}>
+          {changeError}
+        </p>
+      )}
+      {items.length === 0 ? (
+        <Notice>
+          <p>ตะกร้าว่าง</p>
+          <Link to="/" className={link}>
+            ไปเลือกสินค้า
+          </Link>
+        </Notice>
+      ) : (
+        <div className={`${surface} p-4`}>
+          <ul role="list" className="divide-y divide-stone-200">
+            {items.map((line) => (
+              <CartRow
+                key={line.product.id}
+                line={line}
+                disabled={pending}
+                onQuantity={setQuantity}
+                onRemove={remove}
+              />
+            ))}
+          </ul>
+          <p className="border-t border-stone-200 pt-4 text-right text-xl/relaxed font-bold tabular-nums">
+            รวม {formatSatang(total_satang)}
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+interface RowProps {
+  line: CartLine;
+  /** True while any change is being sent. */
+  disabled: boolean;
+  onQuantity: (productId: string, quantity: number) => void;
+  onRemove: (productId: string) => void;
+}
+
+/**
+ * One line of the cart. Vue would emit events; React passes callbacks down.
+ * @param props - the line, whether controls are disabled, and the two callbacks
+ * @returns the list item
+ */
+function CartRow({ line, disabled, onQuantity, onRemove }: RowProps) {
+  const { product: p, quantity } = line;
+  const limit = Math.min(p.stock, maxQuantity);
+  // When stock has fallen below the quantity, "−" jumps down to what is left:
+  // asking for one less could still be too many and get 409.
+  const lower = Math.min(quantity - 1, limit);
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div>
+        <Link to={`/products/${encodeURIComponent(p.id)}`} className={link}>
+          {p.name}
+        </Link>
+        <p className="text-stone-600 tabular-nums">{formatSatang(p.price_satang)} ต่อชิ้น</p>
+        {quantity > p.stock && (
+          <p className="rounded-lg bg-amber-50 px-2 text-amber-800">
+            {p.stock === 0 ? "สินค้าหมดแล้ว" : `เหลือ ${p.stock} ชิ้น`}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          aria-label={`ลดจำนวน ${p.name}`}
+          disabled={disabled || lower < 1}
+          onClick={() => onQuantity(p.id, lower)}
+          className={`${outlineButton} min-w-10`}
+        >
+          −
+        </button>
+        <span className="min-w-8 text-center tabular-nums">{quantity}</span>
+        <button
+          type="button"
+          aria-label={`เพิ่มจำนวน ${p.name}`}
+          disabled={disabled || quantity >= limit}
+          onClick={() => onQuantity(p.id, quantity + 1)}
+          className={`${outlineButton} min-w-10`}
+        >
+          +
+        </button>
+        <span className="min-w-24 text-right font-medium tabular-nums">{formatSatang(line.subtotal_satang)}</span>
+        <button
+          type="button"
+          aria-label={`ลบ ${p.name}`}
+          disabled={disabled}
+          onClick={() => onRemove(p.id)}
+          className={outlineButton}
+        >
+          ลบ
+        </button>
+      </div>
+    </li>
+  );
+}

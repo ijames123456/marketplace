@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
@@ -42,6 +43,13 @@ func (rs Responder) Error(w http.ResponseWriter, r *http.Request, err error) {
 
 	case errors.Is(err, catalog.ErrNotFound):
 		WriteProblem(w, r, http.StatusNotFound, "product not found", nil)
+
+	case errors.Is(err, catalog.ErrInsufficientStock):
+		// The web UI matches this text: 409 can mean more than one thing.
+		WriteProblem(w, r, http.StatusConflict, "not enough stock", nil)
+
+	case errors.Is(err, cart.ErrCartFull):
+		WriteProblem(w, r, http.StatusConflict, "cart is full", nil)
 
 	case errors.Is(err, context.DeadlineExceeded):
 		rs.Logger.LogAttrs(r.Context(), slog.LevelWarn, "request timed out",

@@ -15,8 +15,8 @@ import (
 func TestDocs(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	// The docs routes never reach a Service, so none is needed.
-	off := NewHandler(nil, nil, logger, time.Second)
-	on := NewHandler(nil, nil, logger, time.Second, WithDocs([]byte("openapi: 3.1.0")))
+	off := NewHandler(nil, nil, nil, logger, time.Second)
+	on := NewHandler(nil, nil, nil, logger, time.Second, WithDocs([]byte("openapi: 3.1.0")))
 
 	tests := []struct {
 		name    string

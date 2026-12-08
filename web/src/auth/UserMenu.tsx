@@ -73,6 +73,9 @@ function SignedIn({ user }: { user: User }) {
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
+      <Link to="/cart" className={link}>
+        ตะกร้า
+      </Link>
       <span className="break-all text-stone-600">{user.email}</span>
       <button type="button" onClick={handleLogOut} disabled={pending} className={outlineButton}>
         {pending ? "กำลังออก…" : "ออกจากระบบ"}

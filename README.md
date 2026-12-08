@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out) work. Login uses a session cookie. Cart, MCP, agent and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. Checkout, MCP, agent and payment are not built yet.
 
 > ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -20,6 +20,11 @@ flowchart LR
   A --> AR{{auth.Repository}}
   AR --> AMEM[MemoryRepository]
   AR --> PG
+  H --> CS[cart.Service]
+  CS --> S
+  CS --> CR{{cart.Repository}}
+  CR --> CMEM[MemoryRepository]
+  CR --> PG
 ```
 
 ## Quick start (no database)
@@ -97,6 +102,9 @@ It loads its scripts from unpkg.com, so it needs internet access. Use it for dev
 | POST | `/sessions` | Log in; sets the session cookie |
 | DELETE | `/sessions/current` | Log out |
 | GET | `/me` | The logged-in user |
+| GET | `/cart` | The caller's cart (login required) |
+| PUT | `/cart/items/{product_id}` | Set the quantity, 1–99 (login required) |
+| DELETE | `/cart/items/{product_id}` | Remove a product (login required) |
 
 ```bash
 body='{"email":"me@example.com","password":"a long enough password"}'
@@ -106,6 +114,9 @@ curl -b jar.txt localhost:8080/me
 curl -b jar.txt -H 'Content-Type: application/json' \
   -d '{"name":"Keyboard","price_satang":129000,"stock":3}' \
   localhost:8080/products
+curl -b jar.txt -X PUT -H 'Content-Type: application/json' \
+  -d '{"quantity":2}' localhost:8080/cart/items/p1
+curl -b jar.txt localhost:8080/cart
 ```
 
 `jar.txt` keeps the session cookie.
@@ -139,7 +150,7 @@ go test -count=1 ./...
 `scripts/verify.sh` runs gofmt, vet, `test -race` and the integration tests together. `-race` needs gcc. Without it (common on Windows), run the tests in Docker from PowerShell in the `api` folder:
 
 ```powershell
-docker run --rm --network api_default -v "${PWD}:/src:ro" -w /src -e TEST_DATABASE_URL='postgres://marketplace:dev@db:5432/marketplace_test?sslmode=disable' golang:1.26 go test -race -count=1 ./...
+docker run --rm --network api_default -v go-mod:/go/pkg/mod -v go-build:/root/.cache/go-build -v "${PWD}:/src:ro" -w /src -e TEST_DATABASE_URL='postgres://marketplace:dev@db:5432/marketplace_test?sslmode=disable' golang:1.26 go test -race -count=1 ./...
 ```
 
 ## Key decisions and trade-offs
@@ -149,6 +160,7 @@ docker run --rm --network api_default -v "${PWD}:/src:ro" -w /src -e TEST_DATABA
 | pgx with plain SQL, no ORM | Every query is visible | `Scan` code and migrations are written by hand |
 | Keyset pagination | Does not slow down on deep pages; inserts do not cause repeated rows | No jumping to page N, no total count, ordered by ID only |
 | Session cookie, not JWT | Logout takes effect at once; page scripts cannot read it | One database lookup per authenticated request |
+| A cart reserves no stock | Abandoned carts cannot block sales | Checkout must check stock and price again |
 | Store chosen by flag | No silent fallback to memory | Must be set explicitly |
 
 ## More documents
