@@ -1,8 +1,10 @@
 // The /login and /register pages. Both are one form with different words.
-import { useId, useState, type ReactNode, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { registerUser, type Credentials } from "../api/auth";
 import { useAuth } from "./AuthProvider";
+import type { Messages } from "../shared/messages";
+import { useMessages } from "../shared/preferences";
 import { loginProblem, registerProblem, type FormProblem } from "./authErrors";
 import type { LoginState } from "../shared/routerState";
 import { safeFrom } from "./safeFrom";
@@ -14,6 +16,7 @@ import { alertBox, button, input, link, Loading, surface } from "../shared/ui";
  * @returns a spinner, a redirect, or the form
  */
 export function LoginPage() {
+  const t = useMessages();
   const { state, logIn } = useAuth();
   // RegisterPage and the header link pass these in the history state.
   const passed: LoginState = useLocation().state ?? {};
@@ -29,16 +32,16 @@ export function LoginPage() {
 
   return (
     <CredentialsForm
-      title="เข้าสู่ระบบ"
-      submitLabel="เข้าสู่ระบบ"
+      title={t.logIn}
+      submitLabel={t.logIn}
       passwordAutoComplete="current-password"
       initialEmail={passed.email}
-      notice={loginNotice(unconfirmed, passed.registered)}
+      notice={loginNotice(t, unconfirmed, passed.registered)}
       onSubmit={logIn}
       toProblem={loginProblem}
       footer={
         <Link to="/register" className={link}>
-          สมัครบัญชีใหม่
+          {t.registerNew}
         </Link>
       }
     />
@@ -47,21 +50,26 @@ export function LoginPage() {
 
 /**
  * Picks the message above the login form.
+ * @param t - the messages of the current language
  * @param unconfirmed - whether the login state could not be checked
  * @param registered - whether the user comes from a successful registration
  * @returns an amber warning, a green welcome, or nothing
  */
-function loginNotice(unconfirmed: boolean, registered?: boolean): ReactNode {
+function loginNotice(t: Messages, unconfirmed: boolean, registered?: boolean): ReactNode {
   // <output> has the "status" role built in; it is inline, hence "block".
   if (unconfirmed) {
     return (
-      <output className="block rounded-xl bg-amber-50 p-4 text-amber-800">
-        ยังตรวจสอบการเข้าสู่ระบบไม่ได้ กด “ลองใหม่” ด้านบนก่อนเข้าสู่ระบบ
+      <output className="block rounded-xl bg-amber-50 dark:bg-amber-950 p-4 text-amber-800 dark:text-amber-200">
+        {t.loginUnconfirmed}
       </output>
     );
   }
   if (!registered) return null;
-  return <output className="block rounded-xl bg-emerald-50 p-4 text-emerald-700">สมัครสำเร็จ เข้าสู่ระบบได้เลย</output>;
+  return (
+    <output className="block rounded-xl bg-emerald-50 dark:bg-emerald-950 p-4 text-emerald-700 dark:text-emerald-300">
+      {t.registered}
+    </output>
+  );
 }
 
 /**
@@ -69,6 +77,7 @@ function loginNotice(unconfirmed: boolean, registered?: boolean): ReactNode {
  * @returns a spinner, a redirect when already logged in, otherwise the form
  */
 export function RegisterPage() {
+  const t = useMessages();
   const { state } = useAuth();
   const navigate = useNavigate(); // Vue: useRouter().push
 
@@ -89,15 +98,15 @@ export function RegisterPage() {
 
   return (
     <CredentialsForm
-      title="สมัครสมาชิก"
-      submitLabel="สมัครสมาชิก"
+      title={t.register}
+      submitLabel={t.register}
       passwordAutoComplete="new-password"
-      passwordHint="อย่างน้อย 15 ตัวอักษร"
+      passwordHint={t.passwordHint}
       onSubmit={register}
       toProblem={registerProblem}
       footer={
         <Link to="/login" className={link}>
-          มีบัญชีแล้ว ไปหน้าเข้าสู่ระบบ
+          {t.haveAccount}
         </Link>
       }
     />
@@ -105,7 +114,7 @@ export function RegisterPage() {
 }
 
 // One value for the submit, so "pending and failed" cannot happen.
-type Submit = { status: "idle" } | { status: "pending" } | { status: "failed"; problem: FormProblem };
+type Submit = { status: "idle" } | { status: "pending" } | { status: "failed"; error: unknown };
 
 interface CredentialsFormProps {
   title: string;
@@ -115,7 +124,7 @@ interface CredentialsFormProps {
   initialEmail?: string;
   notice?: ReactNode;
   onSubmit: (credentials: Credentials) => Promise<void>;
-  toProblem: (err: unknown) => FormProblem;
+  toProblem: (err: unknown, t: Messages) => FormProblem;
   footer: ReactNode;
 }
 
@@ -127,11 +136,12 @@ interface CredentialsFormProps {
  * @returns the form
  */
 function CredentialsForm(props: Readonly<CredentialsFormProps>) {
+  const t = useMessages();
   const [email, setEmail] = useState(props.initialEmail ?? "");
   const [password, setPassword] = useState("");
   const [submit, setSubmit] = useState<Submit>({ status: "idle" });
   const pending = submit.status === "pending";
-  const problem = submit.status === "failed" ? submit.problem : null;
+  const problem = submit.status === "failed" ? props.toProblem(submit.error, t) : null;
 
   /**
    * Sends the form once and keeps what was typed if it fails.
@@ -146,7 +156,7 @@ function CredentialsForm(props: Readonly<CredentialsFormProps>) {
       await props.onSubmit({ email, password });
       setSubmit({ status: "idle" });
     } catch (err) {
-      setSubmit({ status: "failed", problem: props.toProblem(err) });
+      setSubmit({ status: "failed", error: err });
     }
   }
 
@@ -162,7 +172,7 @@ function CredentialsForm(props: Readonly<CredentialsFormProps>) {
         </p>
       )}
       <TextField
-        label="อีเมล"
+        label={t.email}
         type="email"
         autoComplete="username"
         value={email}
@@ -170,7 +180,7 @@ function CredentialsForm(props: Readonly<CredentialsFormProps>) {
         error={problem?.fields.email}
       />
       <TextField
-        label="รหัสผ่าน"
+        label={t.password}
         type="password"
         autoComplete={props.passwordAutoComplete}
         value={password}
@@ -179,7 +189,7 @@ function CredentialsForm(props: Readonly<CredentialsFormProps>) {
         hint={props.passwordHint}
       />
       <button type="submit" disabled={pending} className={button}>
-        {pending ? "กำลังส่ง…" : props.submitLabel}
+        {pending ? t.sending : props.submitLabel}
       </button>
       <p className="text-center">{props.footer}</p>
     </form>
@@ -224,12 +234,12 @@ function TextField({ label, type, autoComplete, value, onChange, error, hint }: 
         aria-describedby={describedBy}
       />
       {hint && (
-        <p id={hintId} className="text-sm text-stone-600">
+        <p id={hintId} className="text-sm text-stone-600 dark:text-stone-400">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-red-700">
+        <p id={errorId} role="alert" className="text-red-700 dark:text-red-300">
           {error}
         </p>
       )}

@@ -1,12 +1,20 @@
 @import "tailwindcss";
 
+/* dark: classes follow data-theme on <html>, not the OS, so the button can override it. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --font-sans: "Noto Sans Thai Variable", system-ui, sans-serif;
 }
 
 /* Thai stacks vowels and tone marks above and below the line, so lines need room. */
 @layer base {
+  /* Native controls (select list, checkbox, scrollbar) follow color-scheme. */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-stone-50 leading-relaxed text-stone-900 antialiased;
+    @apply bg-stone-50 dark:bg-stone-950 leading-relaxed text-stone-900 dark:text-stone-100 antialiased;
   }
 }

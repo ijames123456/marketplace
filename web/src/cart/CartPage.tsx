@@ -2,18 +2,21 @@ import { Link } from "react-router";
 import { maxQuantity, type CartLine } from "../api/cart";
 import { useAuth } from "../auth/AuthProvider";
 import { formatSatang } from "../shared/format";
+import { useMessages } from "../shared/preferences";
 import type { LoginState } from "../shared/routerState";
 import { alertBox, link, Loading, LoadError, Notice, outlineButton, surface } from "../shared/ui";
 import { useCart } from "./useCart";
+import { cartMessage } from "./cartMessage";
 
 /**
  * The /cart page. What it shows depends on who is logged in.
  * @returns the heading and the loading, logged-out, error or cart view
  */
 export function CartPage() {
+  const t = useMessages();
   return (
     <>
-      <h2 className="mb-4 text-2xl/relaxed font-bold">ตะกร้าสินค้า</h2>
+      <h2 className="mb-4 text-2xl/relaxed font-bold">{t.cartTitle}</h2>
       <CartForUser />
     </>
   );
@@ -23,17 +26,18 @@ export function CartPage() {
  * @returns the view that matches the auth state
  */
 function CartForUser() {
+  const t = useMessages();
   const { state, retry } = useAuth();
   switch (state.status) {
     case "loading":
       return <Loading />;
     case "error":
-      return <LoadError error="ตรวจสอบการเข้าสู่ระบบไม่ได้" onRetry={retry} />;
+      return <LoadError error={t.cartAuthFailed} onRetry={retry} />;
     case "anonymous":
       return (
         <Notice>
           <Link to="/login" state={{ from: "/cart" } satisfies LoginState} className={link}>
-            เข้าสู่ระบบเพื่อดูตะกร้า
+            {t.logInToSeeCart}
           </Link>
         </Notice>
       );
@@ -49,30 +53,34 @@ function CartForUser() {
  * @returns a loading, error, empty or list view
  */
 function CartView() {
+  const t = useMessages();
   const { state, retry, pending, changeError, setQuantity, remove } = useCart();
 
   if (state.status === "loading") return <Loading />;
-  if (state.status === "error") return <LoadError error={state.error} onRetry={retry} />;
+  if (state.status === "error") return <LoadError error={cartMessage(state.error, t)} onRetry={retry} />;
 
   const { items, total_satang } = state.cart;
   return (
     <>
-      {changeError && (
+      {changeError !== null && (
         <p role="alert" className={`${alertBox} mb-4`}>
-          {changeError}
+          {cartMessage(changeError, t)}
         </p>
       )}
       {items.length === 0 ? (
         <Notice>
-          <p>ตะกร้าว่าง</p>
+          <p>{t.cartEmpty}</p>
           <Link to="/" className={link}>
-            ไปเลือกสินค้า
+            {t.browseProducts}
           </Link>
         </Notice>
       ) : (
         <div className={`${surface} p-4`}>
           {/* role="list": Safari drops list semantics when the markers are styled away. */}
-          <ul role="list" /* NOSONAR S6822: redundant role */ className="divide-y divide-stone-200">
+          <ul
+            role="list"
+            /* NOSONAR S6822: redundant role */ className="divide-y divide-stone-200 dark:divide-stone-700"
+          >
             {items.map((line) => (
               <CartRow
                 key={line.product.id}
@@ -83,8 +91,8 @@ function CartView() {
               />
             ))}
           </ul>
-          <p className="border-t border-stone-200 pt-4 text-right text-xl/relaxed font-bold tabular-nums">
-            รวม {formatSatang(total_satang)}
+          <p className="border-t border-stone-200 dark:border-stone-700 pt-4 text-right text-xl/relaxed font-bold tabular-nums">
+            {t.total(formatSatang(total_satang))}
           </p>
         </div>
       )}
@@ -106,6 +114,7 @@ interface RowProps {
  * @returns the list item
  */
 function CartRow({ line, disabled, onQuantity, onRemove }: Readonly<RowProps>) {
+  const t = useMessages();
   const { product: p, quantity } = line;
   const limit = Math.min(p.stock, maxQuantity);
   // When stock has fallen below the quantity, "−" jumps down to what is left:
@@ -118,17 +127,17 @@ function CartRow({ line, disabled, onQuantity, onRemove }: Readonly<RowProps>) {
         <Link to={`/products/${encodeURIComponent(p.id)}`} className={link}>
           {p.name}
         </Link>
-        <p className="text-stone-600 tabular-nums">{formatSatang(p.price_satang)} ต่อชิ้น</p>
+        <p className="text-stone-600 dark:text-stone-400 tabular-nums">{t.perUnit(formatSatang(p.price_satang))}</p>
         {quantity > p.stock && (
-          <p className="rounded-lg bg-amber-50 px-2 text-amber-800">
-            {p.stock === 0 ? "สินค้าหมดแล้ว" : `เหลือ ${p.stock} ชิ้น`}
+          <p className="rounded-lg bg-amber-50 dark:bg-amber-950 px-2 text-amber-800 dark:text-amber-200">
+            {p.stock === 0 ? t.soldOutNow : t.unitsLeft(p.stock)}
           </p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          aria-label={`ลดจำนวน ${p.name}`}
+          aria-label={t.decrease(p.name)}
           disabled={disabled || lower < 1}
           onClick={() => onQuantity(p.id, lower)}
           className={`${outlineButton} min-w-10`}
@@ -138,7 +147,7 @@ function CartRow({ line, disabled, onQuantity, onRemove }: Readonly<RowProps>) {
         <span className="min-w-8 text-center tabular-nums">{quantity}</span>
         <button
           type="button"
-          aria-label={`เพิ่มจำนวน ${p.name}`}
+          aria-label={t.increase(p.name)}
           disabled={disabled || quantity >= limit}
           onClick={() => onQuantity(p.id, quantity + 1)}
           className={`${outlineButton} min-w-10`}
@@ -148,12 +157,12 @@ function CartRow({ line, disabled, onQuantity, onRemove }: Readonly<RowProps>) {
         <span className="min-w-24 text-right font-medium tabular-nums">{formatSatang(line.subtotal_satang)}</span>
         <button
           type="button"
-          aria-label={`ลบ ${p.name}`}
+          aria-label={t.removeNamed(p.name)}
           disabled={disabled}
           onClick={() => onRemove(p.id)}
           className={outlineButton}
         >
-          ลบ
+          {t.remove}
         </button>
       </div>
     </li>

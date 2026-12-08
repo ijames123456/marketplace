@@ -104,6 +104,7 @@
 - [x] บทที่ 14 Idempotency-Key (lessons/w3-14-idempotency-key.md): `Repository.CreateOnce` + contract test พร้อมกัน, migration 0004, header ใน POST /products, openapi.yaml — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), curl กับ memory store ผ่าน; ยังไม่ได้ลองกับเบราว์เซอร์หรือ Swagger UI
 
 ## In Progress
+- [x] ภาษา ไทย/อังกฤษ และ dark mode ใน web/ ตามคำขอผู้เรียน (branch `web-i18n-darkmode`) — npm format/lint/test 83 กรณี/build ผ่าน; Edge headless ดูหน้ารายการ (light, dark) และ login (dark) แล้ว; การกดปุ่มในเบราว์เซอร์จริง, หน้าตะกร้าและหน้าสินค้ายังไม่ได้ดู
 - [x] Exercise บทที่ 14 (header `Idempotent-Replayed: true`) — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026) พร้อมเฉลย Knowledge Check ในบทเรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker) ผ่าน
 - [x] Exercise บทที่ 13 (จำกัด 20 รายการในตะกร้าแม้ส่งพร้อมกัน) — Claude ใส่ใน api/ และ web/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker), npm format:check/lint/test 72 กรณี/build ผ่าน; ถอด lock แล้ว test ล้ม; ไม่ได้ลองในเบราว์เซอร์
 - [x] Refactor โครงสร้าง api/ ตามคำขอผู้เรียน: แยก httpapi เป็น httpx, products, accounts; postgres.Repository เป็น ProductRepository; ลบ Service.CreateProduct; เพิ่ม Service.ReserveMany (ไม่มี endpoint); 422 ของคำค้นยาวเกินตอบ field `q` (เดิม `query`) — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; ไม่ได้ลอง curl หรือเบราว์เซอร์; โค้ดและ path ที่ยกมาในบทเรียนยังเป็นแบบเก่า

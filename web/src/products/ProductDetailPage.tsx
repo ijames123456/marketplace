@@ -1,7 +1,9 @@
 import { Link, useLocation, useParams } from "react-router";
 import type { Product } from "../api/products";
 import { AddToCart } from "../cart/AddToCart";
+import { loadMessage } from "../shared/errorMessage";
 import { formatSatang } from "../shared/format";
+import { useMessages } from "../shared/preferences";
 import type { ProductState } from "../shared/routerState";
 import { StockBadge } from "./StockBadge";
 import { link, Loading, LoadError, Notice, surface } from "../shared/ui";
@@ -12,6 +14,7 @@ import { useProduct } from "./useProduct";
  * @returns the page, keyed by the :id route parameter
  */
 export function ProductDetailPage() {
+  const t = useMessages();
   const { id = "" } = useParams(); // Vue: useRoute().params.id
   // The list puts its query string in the history state. Opening this URL directly
   // gives no state, so the link then goes to the unfiltered list.
@@ -23,7 +26,8 @@ export function ProductDetailPage() {
     <>
       <p className="mb-4">
         <Link to={{ pathname: "/", search }} className={link}>
-          <span aria-hidden="true">← </span>กลับไปรายการสินค้า
+          <span aria-hidden="true">← </span>
+          {t.backToList}
         </Link>
       </p>
       <ProductDetail key={id} id={id} />
@@ -37,6 +41,7 @@ export function ProductDetailPage() {
  * @returns a loading, not-found, error or product view
  */
 function ProductDetail({ id }: Readonly<{ id: string }>) {
+  const t = useMessages();
   const { state, retry } = useProduct(id);
 
   switch (state.status) {
@@ -45,11 +50,11 @@ function ProductDetail({ id }: Readonly<{ id: string }>) {
     case "missing":
       return (
         <Notice>
-          <p>ไม่พบสินค้านี้</p>
+          <p>{t.productNotFound}</p>
         </Notice>
       );
     case "error":
-      return <LoadError error={state.error} onRetry={retry} />;
+      return <LoadError error={loadMessage(state.error, t)} onRetry={retry} />;
     case "ready":
       return <ProductArticle product={state.product} />;
   }
@@ -65,10 +70,12 @@ function ProductArticle({ product: p }: Readonly<{ product: Product }>) {
     <article className={`${surface} flex flex-col items-start gap-3 p-6`}>
       {/* A size utility also sets a tight line height; "/relaxed" keeps room for Thai marks. */}
       <h2 className="text-2xl/relaxed font-bold">{p.name}</h2>
-      <p className="text-3xl/relaxed font-bold text-indigo-600 tabular-nums">{formatSatang(p.price_satang)}</p>
+      <p className="text-3xl/relaxed font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+        {formatSatang(p.price_satang)}
+      </p>
       <StockBadge product={p} />
       <AddToCart product={p} />
-      <p className="whitespace-pre-line text-stone-600">{p.description}</p>
+      <p className="whitespace-pre-line text-stone-600 dark:text-stone-400">{p.description}</p>
     </article>
   );
 }
