@@ -55,6 +55,7 @@ Requires Node 22.22 or later. Start the API first, then:
 cd web
 npm install
 npm run dev      # open the URL Vite prints
+npm run lint
 npm test
 npm run build
 ```
@@ -88,6 +89,12 @@ curl -H 'Content-Type: application/json' \
 ```bash
 cd api
 go test ./...     # integration tests are skipped without TEST_DATABASE_URL
+```
+
+Lint, with the same version as CI:
+
+```bash
+go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 ```
 
 With integration tests (the database name must end in `_test`, because the tests delete table data):
