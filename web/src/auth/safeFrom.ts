@@ -34,6 +34,7 @@ function parsePath(from: string): URL | null {
 }
 
 /**
+ * Reports whether a path is a login or register form page.
  * @param pathname - a parsed path
  * @returns true when the router would show a form page for it ("/Login/" too)
  */
