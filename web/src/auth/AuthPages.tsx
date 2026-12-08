@@ -121,11 +121,11 @@ interface CredentialsFormProps {
 
 /**
  * The email and password form.
+ * Readonly props: a component must not change its props, as in Vue.
  * @param props - the texts (notice is hidden once a submit fails), the autocomplete hint, what to do on submit, how to
  * explain its failure, and the link under the button
  * @returns the form
  */
-// Readonly: a component must not change its props, as in Vue.
 function CredentialsForm(props: Readonly<CredentialsFormProps>) {
   const [email, setEmail] = useState(props.initialEmail ?? "");
   const [password, setPassword] = useState("");
