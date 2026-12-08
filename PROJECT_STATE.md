@@ -73,7 +73,8 @@
 - [x] บทที่ 8 contract test (lessons/w2-08-openapi-contract-test.md): httpapi/contract_test.go; openapi.yaml เพิ่ม 500/503; เอกสารผ่านตัวตรวจ OpenAPI ของ libopenapi-validator แล้ว — gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 - [x] บทที่ 9 React Router (lessons/w2-09-react-router-product-detail.md): route /products/:id — npm test 8 กรณีและ build ผ่าน; ดู 4 URL กับ Go API ใน Edge headless (การคลิกและ Back ในเบราว์เซอร์ยังไม่ได้ลอง)
-- [x] CI: .github/workflows/ci.yml (api: gofmt, vet, migrate, test -race กับ PostgreSQL 16; web: npm ci, test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; **ยังไม่ได้รันบน GitHub Actions**
+- [x] CI: .github/workflows/ci.yml (api: gofmt, vet, migrate, test -race กับ PostgreSQL 16; web: npm ci, test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; รันผ่านบน GitHub Actions ใน PR #3
+- [x] Security: .github/workflows/security.yml (govulncheck, npm audit, gitleaks; รันซ้ำทุกวันจันทร์); ปัก `toolchain go1.26.11` เพราะ go1.25.7 มีช่องโหว่ stdlib; ไม่ใส่ CodeQL/dependency review (repo เป็น private ต้องใช้แพลนเสียเงิน)
 
 ## In Progress
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
@@ -129,6 +130,7 @@
 | lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
 | lessons/w2-09-react-router-product-detail.md | บทที่ 9 |
 | .github/workflows/ci.yml | GitHub Actions: ตรวจ api/ และ web/ เมื่อมี PR หรือ push เข้า main |
+| .github/workflows/security.yml | ตรวจช่องโหว่ dependency/stdlib และ secret ที่หลุดใน git |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
 | api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |

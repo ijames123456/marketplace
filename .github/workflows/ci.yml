@@ -20,7 +20,7 @@ jobs:
   api:
     name: api (Go)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # a run with a cold build cache takes over 8 minutes
     defaults:
       run:
         working-directory: api

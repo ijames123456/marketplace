@@ -1,0 +1,63 @@
+name: Security
+
+# Also weekly: new vulnerabilities are published even when the code does not change.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 1 * * 1" # Monday 08:00 in Thailand (cron is UTC)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# CodeQL and dependency review are not here: on a private repository they need a paid GitHub plan.
+jobs:
+  govulncheck:
+    name: govulncheck (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the toolchain line in go.mod, so the standard library we build with is what gets checked.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      # Reports only vulnerabilities that our code can reach. The version is pinned for repeatable runs.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+        working-directory: api
+
+  npm-audit:
+    name: npm audit (web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Needs only the lock file, not an install. Low and moderate findings do not fail the job.
+      - run: npm audit --audit-level=high
+        working-directory: web
+
+  secrets:
+    name: gitleaks (secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The whole history: a secret removed in a later commit is still leaked.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # --redact keeps a found secret out of the job log.
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
