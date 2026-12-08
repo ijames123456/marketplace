@@ -315,7 +315,7 @@ func TestRecoverer(t *testing.T) {
 func TestRequestIDIsUniqueAndInContext(t *testing.T) {
 	var seen []string
 	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen = append(seen, RequestID(r.Context()))
+		seen = append(seen, requestID(r.Context()))
 	})
 	h := withRequestID(probe)
 

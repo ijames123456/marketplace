@@ -29,7 +29,8 @@ func (e *bodyError) Error() string { return e.msg }
 // ReadBody decodes the body of r into dst, a pointer, with the rules of
 // decodeJSON. It returns true on success. Otherwise it writes the problem to w
 // (500 for an error that is not a *bodyError) and returns false; the caller
-// must then stop.
+// must then stop. decodeJSON returns only *bodyError today: the 500 branch
+// guards against a future change to it.
 func (rs Responder) ReadBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	err := decodeJSON(w, r, dst)
 	if err == nil {

@@ -20,5 +20,5 @@ const (
 
 var (
 	withRequestID = httpx.WithRequestID
-	RequestID     = httpx.RequestID
+	requestID     = httpx.RequestID
 )

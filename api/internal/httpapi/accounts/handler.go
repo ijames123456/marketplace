@@ -126,8 +126,8 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	h.rsp.JSON(w, r, http.StatusOK, toUserDTO(u))
 }
 
-// userCtxKey has its own type. Reusing ctxKey would collide with requestIDKey:
-// two values of the same empty struct type are equal keys.
+// userCtxKey is an unexported type of its own, so no other context value, such
+// as the request ID that httpx stores, can use the same key.
 type userCtxKey struct{}
 
 // CurrentUser returns the user that RequireUser stored in ctx, and false when

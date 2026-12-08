@@ -1,7 +1,7 @@
-// Package postgres implements catalog.Repository on top of PostgreSQL using
-// the pgx driver. Nothing outside this package (and main.go, which wires it
-// up) knows that a database exists: Service and the HTTP handlers only see
-// the catalog.Repository interface.
+// Package postgres implements catalog.Repository and auth.Repository on top of
+// PostgreSQL using the pgx driver. Nothing outside this package (and main.go,
+// which wires it up) knows that a database exists: the Services and the HTTP
+// handlers only see those interfaces.
 package postgres
 
 import (
@@ -42,7 +42,7 @@ func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 //
 // The driver error itself is wrapped too and may contain row values or
 // connection details: it belongs in logs only, never in an HTTP response
-// (httpapi.writeError already guarantees that for unknown errors).
+// (httpx.Responder.Error already guarantees that for unknown errors).
 //
 // op names the failed operation for the log. It returns the wrapped error;
 // it never returns nil.
