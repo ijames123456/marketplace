@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import type { User } from "./api";
+import type { User } from "../api/auth";
 import { useAuth } from "./AuthProvider";
 import { logoutMessage } from "./authErrors";
-import type { LoginState } from "./routerState";
-import { link, outlineButton } from "./ui";
+import type { LoginState } from "../shared/routerState";
+import { link, outlineButton } from "../shared/ui";
 
 /**
  * The right side of the header.

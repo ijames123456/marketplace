@@ -46,9 +46,9 @@ cd web && npm ci && npm run dev     # อีก terminal หนึ่ง
 
 | Vue | React (บทนี้) | ไฟล์ |
 |---|---|---|
-| `provide`/`inject` หรือ Pinia | `createContext` / `useContext` | `AuthProvider.tsx` |
-| `v-model` | controlled input: `value` + `onChange` | `AuthPages.tsx` |
-| `@submit.prevent` | `onSubmit` + `event.preventDefault()` | `AuthPages.tsx` |
+| `provide`/`inject` หรือ Pinia | `createContext` / `useContext` | `auth/AuthProvider.tsx` |
+| `v-model` | controlled input: `value` + `onChange` | `auth/AuthPages.tsx` |
+| `@submit.prevent` | `onSubmit` + `event.preventDefault()` | `auth/AuthPages.tsx` |
 | `router.push` | `useNavigate()` | `RegisterPage` |
 | navigation guard | render `<Navigate>` | `LoginPage` |
 | `useId` (3.5) | `useId` | `TextField` |
@@ -167,7 +167,7 @@ Go ตรวจตามลำดับนี้ (จาก `net/http/csrf.go`):
 <details>
 <summary>เฉลย (ลองทำเองก่อน)</summary>
 
-`UserMenu.tsx`:
+`auth/UserMenu.tsx`:
 
 ```tsx
 const { pathname, search } = useLocation();
@@ -175,13 +175,13 @@ const { pathname, search } = useLocation();
 <Link to="/login" state={{ from: pathname + search }} className={link}>เข้าสู่ระบบ</Link>
 ```
 
-`AuthPages.tsx`: เพิ่ม `from?: unknown` ในชนิดของ `passed` แล้วเขียน `safeFrom` ไว้ในไฟล์ใหม่ `safeFrom.ts` (ไฟล์ component ควร export แต่ component เพื่อให้ Fast Refresh ทำงาน)
+`auth/AuthPages.tsx`: เพิ่ม `from?: unknown` ในชนิดของ `passed` แล้วเขียน `safeFrom` ไว้ในไฟล์ใหม่ `auth/safeFrom.ts` (ไฟล์ component ควร export แต่ component เพื่อให้ Fast Refresh ทำงาน)
 
 ```tsx
 if (state.status === "user") return <Navigate to={safeFrom(passed.from)} replace />;
 ```
 
-`safeFrom.ts`:
+`auth/safeFrom.ts`:
 
 ```ts
 const forms = ["/login", "/register"];

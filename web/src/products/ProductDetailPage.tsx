@@ -1,9 +1,9 @@
 import { Link, useLocation, useParams } from "react-router";
-import type { Product } from "./api";
-import { formatSatang } from "./format";
-import type { ProductState } from "./routerState";
+import type { Product } from "../api/products";
+import { formatSatang } from "../shared/format";
+import type { ProductState } from "../shared/routerState";
 import { StockBadge } from "./StockBadge";
-import { link, Loading, LoadError, Notice, surface } from "./ui";
+import { link, Loading, LoadError, Notice, surface } from "../shared/ui";
 import { useProduct } from "./useProduct";
 
 /**

@@ -90,7 +90,8 @@
 - [x] บทที่ 11 Login (lessons/w3-11-session-login.md): internal/auth + authtest, migration 0002, POST /users, POST /sessions, DELETE /sessions/current, GET /me, CSRF — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; curl กับ memory store ผ่าน; ลองจากเบราว์เซอร์แล้วในบทที่ 12
 - [x] บทที่ 12 หน้า Login ใน React (lessons/w3-12-react-login.md): /register, /login, logout, ผู้ใช้จาก GET /me — npm lint, test 42 กรณี, build ผ่าน; curl ผ่าน Vite proxy และ Chrome 158 + Edge 158 (headless, Playwright, memory store) ผ่าน; ไม่ได้แก้ api/ จึงไม่ได้รันชุดตรวจ Go; ยังไม่ได้ตรวจ Firefox, Safari, PostgreSQL store จากเบราว์เซอร์, screen reader
 - [x] แก้ class ที่ติดกันใน ProductDetail.tsx (ราคาไม่หนาและไม่เป็นสี indigo)
-- [x] จัดระเบียบ web/ (ไม่เปลี่ยนพฤติกรรม): เพิ่ม Prettier + ขั้น format:check ใน CI; แยก ProductListPage.tsx, StockBadge.tsx, errorMessage.ts, routerState.ts; เปลี่ยนชื่อ auth.tsx → AuthProvider.tsx, ProductDetail.tsx → ProductDetailPage.tsx — format:check, lint, test 61 กรณี (ชื่อเท่าเดิม), build ผ่านบนเครื่อง; ไม่ได้ลองในเบราว์เซอร์; ยังไม่ได้รันบน GitHub Actions
+- [x] จัดระเบียบ web/ (ไม่เปลี่ยนพฤติกรรม): เพิ่ม Prettier + ขั้น format:check ใน CI; แยก ProductListPage.tsx, StockBadge.tsx, errorMessage.ts, routerState.ts; เปลี่ยนชื่อ auth.tsx → AuthProvider.tsx, ProductDetail.tsx → ProductDetailPage.tsx — format:check, lint, test 61 กรณี (ชื่อเท่าเดิม), build ผ่านบนเครื่อง; ไม่ได้ลองในเบราว์เซอร์; รันผ่านบน GitHub Actions ใน PR #12
+- [x] แยก web/src เป็น folder api/, products/, auth/, shared/ (ไม่เปลี่ยนพฤติกรรม) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง; ไม่ได้ลองในเบราว์เซอร์
 
 ## In Progress
 - [x] Swagger UI ที่ `/docs` (flag `-docs`, checkpoint W2) — gofmt, vet, lint, test ผ่าน; Edge headless: CSS โหลดผ่าน SRI, endpoint ครบ, Try it out ของ GET /healthz ได้ 200 (login ผ่าน UI ยังไม่ได้ลอง); `-race` และ integration test ไม่ได้รัน
@@ -165,7 +166,7 @@
 | lessons/w3-10-atomic-stock.md | บทที่ 10 |
 | lessons/w3-11-session-login.md | บทที่ 11 |
 | lessons/w3-12-react-login.md | บทที่ 12 |
-| web/src/AuthProvider.tsx, AuthPages.tsx, UserMenu.tsx, authErrors.ts | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |
+| web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |
 | api/internal/auth/ | user, รหัสผ่าน, session; authtest = contract suite |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |

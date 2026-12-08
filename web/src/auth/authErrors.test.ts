@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ApiError } from "./api";
+import { ApiError } from "../api/client";
 import { CookieNotStoredError, loginProblem, logoutMessage, registerProblem } from "./authErrors";
 
 /**

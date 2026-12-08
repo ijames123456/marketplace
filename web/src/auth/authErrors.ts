@@ -1,7 +1,7 @@
 // Turns whatever a login, register or logout call threw into Thai text.
 // Pure functions: easy to test without rendering anything.
-import { ApiError, type FieldProblem } from "./api";
-import { errorMessage } from "./errorMessage";
+import { ApiError, type FieldProblem } from "../api/client";
+import { errorMessage } from "../shared/errorMessage";
 
 /** The inputs that can show their own error. */
 export type FormField = "email" | "password";

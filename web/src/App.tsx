@@ -1,10 +1,10 @@
 import { Link, Route, Routes } from "react-router";
-import { AuthProvider } from "./AuthProvider";
-import { LoginPage, RegisterPage } from "./AuthPages";
-import { ProductDetailPage } from "./ProductDetailPage";
-import { ProductListPage } from "./ProductListPage";
-import { container, focusRing, link, Notice } from "./ui";
-import { UserMenu } from "./UserMenu";
+import { AuthProvider } from "./auth/AuthProvider";
+import { LoginPage, RegisterPage } from "./auth/AuthPages";
+import { ProductDetailPage } from "./products/ProductDetailPage";
+import { ProductListPage } from "./products/ProductListPage";
+import { container, focusRing, link, Notice } from "./shared/ui";
+import { UserMenu } from "./auth/UserMenu";
 
 /**
  * The route table. The router itself is added outside (main.tsx or a test).

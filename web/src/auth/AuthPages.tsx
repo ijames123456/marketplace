@@ -1,12 +1,12 @@
 // The /login and /register pages. Both are one form with different words.
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import { registerUser, type Credentials } from "./api";
+import { registerUser, type Credentials } from "../api/auth";
 import { useAuth } from "./AuthProvider";
 import { loginProblem, registerProblem, type FormProblem } from "./authErrors";
-import type { LoginState } from "./routerState";
+import type { LoginState } from "../shared/routerState";
 import { safeFrom } from "./safeFrom";
-import { alertBox, button, input, link, Loading, surface } from "./ui";
+import { alertBox, button, input, link, Loading, surface } from "../shared/ui";
 
 /**
  * The /login page. After a successful login the state becomes "user" and this

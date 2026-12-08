@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { ProductResults } from "./ProductResults";
-import { button, focusRing, input, surface } from "./ui";
+import { button, focusRing, input, surface } from "../shared/ui";
 
 /**
  * The / page: the search form and its results. The search lives in the URL.

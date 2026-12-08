@@ -70,10 +70,11 @@ setItems((old) => [...old, ...page.items]);  // ✅
 
 | ไฟล์ | หน้าที่ | เทียบกับฝั่ง Go |
 |---|---|---|
-| `api.ts` | type และ `fetch` | สัญญาเดียวกับ `openapi.yaml` |
-| `useProducts.ts` | state ของการแบ่งหน้า | |
-| `ProductResults.tsx` | แสดงผลและสถานะ | |
-| `ProductListPage.tsx` | ฟอร์มค้นหา | |
+| `api/client.ts` | `ApiError` และการอ่าน Problem Details | |
+| `api/products.ts` | type และ `fetch` | สัญญาเดียวกับ `openapi.yaml` |
+| `products/useProducts.ts` | state ของการแบ่งหน้า | |
+| `products/ProductResults.tsx` | แสดงผลและสถานะ | |
+| `products/ProductListPage.tsx` | ฟอร์มค้นหา | |
 | `App.test.tsx` | test จากมุมผู้ใช้ | |
 
 อ่านตามลำดับนี้
