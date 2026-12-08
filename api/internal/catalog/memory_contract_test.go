@@ -3,8 +3,8 @@ package catalog_test
 import (
 	"testing"
 
-	"github.com/NopparatJ/marketplace/api/internal/catalog"
-	"github.com/NopparatJ/marketplace/api/internal/catalog/repotest"
+	"github.com/ijames123456/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/catalog/repotest"
 )
 
 // The external test package (catalog_test) is required here: repotest imports

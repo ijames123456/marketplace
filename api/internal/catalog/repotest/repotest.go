@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/NopparatJ/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
 // Factory must return an EMPTY repository that no other test is using.

@@ -1,4 +1,4 @@
-module github.com/NopparatJ/marketplace/api
+module github.com/ijames123456/marketplace/api
 
 go 1.25.0
 

@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"context"
-	"github.com/NopparatJ/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"net/http"
 	"net/http/httptest"
 	"regexp"

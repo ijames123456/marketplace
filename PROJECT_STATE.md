@@ -125,5 +125,5 @@
 | api/docker-compose.yml | PostgreSQL 16 สำหรับพัฒนา |
 | api/cmd/api/ | HTTP server (main.go: timeouts, graceful shutdown) |
 | api/internal/httpapi/ | REST adapter: handler, Problem Details, middleware, tests |
-| api/ | Go module ของ Capstone (`github.com/NopparatJ/marketplace/api`) |
+| api/ | Go module ของ Capstone (`github.com/ijames123456/marketplace/api`) |
 | api/internal/catalog/ | Domain สินค้า: Service ที่ REST และ MCP จะใช้ร่วมกัน |

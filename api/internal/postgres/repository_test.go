@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/NopparatJ/marketplace/api/internal/catalog"
-	"github.com/NopparatJ/marketplace/api/internal/catalog/repotest"
+	"github.com/ijames123456/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/catalog/repotest"
 )
 
 // These are INTEGRATION tests: they need a real PostgreSQL with migrations

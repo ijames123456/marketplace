@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/NopparatJ/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
 // Every statement is a constant with $1, $2 ... placeholders. Values are sent

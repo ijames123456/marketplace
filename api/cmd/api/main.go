@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/NopparatJ/marketplace/api/internal/catalog"
-	"github.com/NopparatJ/marketplace/api/internal/httpapi"
-	"github.com/NopparatJ/marketplace/api/internal/postgres"
+	"github.com/ijames123456/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/httpapi"
+	"github.com/ijames123456/marketplace/api/internal/postgres"
 )
 
 func main() {
