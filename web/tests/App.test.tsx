@@ -38,7 +38,7 @@ test("a new search replaces the results and sends q", async () => {
   expect(lastUrl.searchParams.get("q")).toBe("หูฟัง &");
 });
 
-test("shows the Problem Details message and can retry", async () => {
+test("shows a server error and can retry", async () => {
   let fail = true;
   stubFetch(() => (fail ? reply({ detail: "try later" }, 503) : reply({ items: [], next_cursor: null })));
   renderApp();
