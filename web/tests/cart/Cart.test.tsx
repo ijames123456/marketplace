@@ -38,7 +38,7 @@ test("shows lines and the total", async () => {
 test("an empty cart says so", async () => {
   stubFetch(() => cartOf(0), alice);
   renderApp("/cart");
-  await screen.findByText("ตะกร้าว่าง");
+  expect(await screen.findByText("ตะกร้าว่าง")).toBeTruthy();
 });
 
 test("a visitor is asked to log in and no cart is requested", async () => {
@@ -151,5 +151,5 @@ test("the product page sets the chosen quantity", async () => {
 test("the product page asks a visitor to log in", async () => {
   stubFetch(() => reply(item));
   renderApp("/products/p1");
-  await screen.findByRole("link", { name: "เข้าสู่ระบบเพื่อใส่ตะกร้า" });
+  expect(await screen.findByRole("link", { name: "เข้าสู่ระบบเพื่อใส่ตะกร้า" })).toBeTruthy();
 });
