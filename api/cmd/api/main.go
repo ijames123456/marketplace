@@ -1,0 +1,121 @@
+// Command api runs the Marketplace REST API.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/NopparatJ/marketplace/api/internal/catalog"
+	"github.com/NopparatJ/marketplace/api/internal/httpapi"
+	"github.com/NopparatJ/marketplace/api/internal/postgres"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+// run holds the real logic so that deferred calls (stop, cancel) execute
+// before the process exits. os.Exit in main would skip them.
+func run() error {
+	addr := flag.String("addr", ":8080", "listen address")
+	store := flag.String("store", "memory", `where products live: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
+	flag.Parse()
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
+	// ctx is cancelled when the process receives Ctrl+C or SIGTERM
+	// (SIGTERM is what Docker and Kubernetes send on "stop"). It is created
+	// first so that Ctrl+C also interrupts a slow database connection at startup.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	repo, closeStore, err := openStore(ctx, *store, logger)
+	if err != nil {
+		return err
+	}
+	// Deferred calls run in reverse order when run returns, i.e. AFTER
+	// srv.Shutdown below has let in-flight requests finish. Closing the pool
+	// earlier would break requests that are still using it.
+	defer closeStore()
+
+	// This is the ONLY place that knows which Repository is in use. Service
+	// and the HTTP handlers are identical for memory and PostgreSQL.
+	svc := catalog.NewService(repo)
+
+	srv := &http.Server{
+		Addr:    *addr,
+		Handler: httpapi.NewHandler(svc, logger, 5*time.Second),
+		// The zero value of http.Server has NO timeouts: one slow or malicious
+		// client could hold a connection open forever.
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	serveErr := make(chan error, 1)
+	go func() {
+		logger.Info("listening", "addr", srv.Addr)
+		serveErr <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serveErr:
+		return err // failed to start, for example the port is already in use
+	case <-ctx.Done():
+	}
+
+	stop() // restore default behaviour: a second Ctrl+C now kills the process immediately
+	logger.Info("shutting down")
+
+	// Stop accepting new connections, let in-flight requests finish (max 10s).
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("graceful shutdown: %w", err)
+	}
+	logger.Info("stopped")
+	return nil
+}
+
+// openStore builds the Repository chosen by the -store flag. The returned
+// function releases its resources (it is a no-op for the memory store).
+func openStore(ctx context.Context, kind string, logger *slog.Logger) (catalog.Repository, func(), error) {
+	switch kind {
+	case "memory":
+		logger.Warn("using the in-memory store: data is lost when the process exits")
+		return catalog.NewMemoryRepository(
+			catalog.Product{ID: "p1", Name: "Wireless Headphones", Description: "Bluetooth, noise cancelling", Price: 189000, Stock: 5},
+			catalog.Product{ID: "p2", Name: "Wired Earbuds", Description: "3.5mm jack", Price: 29000, Stock: 0},
+			catalog.Product{ID: "p3", Name: "USB-C Charger", Description: "65W fast charging", Price: 99000, Stock: 12},
+		), func() {}, nil
+
+	case "postgres":
+		// Explicit on purpose: silently falling back to memory when the variable
+		// is missing would hide a misconfiguration in production.
+		dsn := os.Getenv("DATABASE_URL")
+		if dsn == "" {
+			return nil, nil, errors.New("-store=postgres needs the DATABASE_URL environment variable")
+		}
+		pool, err := postgres.Open(ctx, dsn)
+		if err != nil {
+			return nil, nil, err
+		}
+		logger.Info("connected to PostgreSQL") // never log the DSN: it contains the password
+		return postgres.NewRepository(pool), pool.Close, nil
+
+	default:
+		return nil, nil, fmt.Errorf("unknown -store %q (want memory or postgres)", kind)
+	}
+}

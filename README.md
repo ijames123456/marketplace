@@ -1,0 +1,105 @@
+# Agent-ready Marketplace
+
+A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
+
+**Status:** the Product Catalog REST API (Go + PostgreSQL) works. Web UI, auth, cart, MCP, agent and payment are not built yet.
+
+> ⚠️ There is no authentication or rate limiting. Use it on a development machine only; do not expose it to the internet.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  C[HTTP client] --> H[internal/httpapi]
+  M[MCP server - planned, week 5] -.-> S
+  H --> S[catalog.Service]
+  S --> R{{catalog.Repository}}
+  R --> MEM[MemoryRepository]
+  R --> PG[internal/postgres] --> DB[(PostgreSQL 16)]
+```
+
+## Quick start (no database)
+
+Requires Go 1.25 or later.
+
+```bash
+cd api
+go run ./cmd/api          # in-memory store: data is lost on exit
+curl 'localhost:8080/products?in_stock=true'
+```
+
+## Run with PostgreSQL
+
+Requires Docker, `psql` and bash (Git Bash on Windows).
+
+```bash
+cd api
+docker compose up -d --wait db
+export DATABASE_URL='postgres://marketplace:dev@127.0.0.1:5432/marketplace?sslmode=disable'
+scripts/migrate.sh
+psql "$DATABASE_URL" -f scripts/seed.sql
+go run ./cmd/api -store postgres
+```
+
+If port 5432 is taken, run `DB_PORT=5433 docker compose up -d --wait db` and change the port in `DATABASE_URL` to match.
+
+[api/.env.example](api/.env.example) lists these variables.
+
+Server flags: `-addr` (default `:8080`), `-store memory|postgres`.
+
+## API
+
+The full contract is in [api/openapi.yaml](api/openapi.yaml).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/healthz` | Liveness check |
+| GET | `/products` | Search: `q`, `in_stock`, `limit` (1–100, default 20), `cursor` |
+| GET | `/products/{id}` | Get one product |
+| POST | `/products` | Create a product (the server assigns the ID) |
+
+```bash
+curl -H 'Content-Type: application/json' \
+  -d '{"name":"Keyboard","price_satang":129000,"stock":3}' \
+  localhost:8080/products
+```
+
+- Prices are integers in satang (`129000` = 1,290 baht).
+- Errors use Problem Details (RFC 9457), except 404/405 for unknown routes, which are still plain text.
+- For the next page, send `next_cursor` back as `cursor` with the same `q`, `in_stock` and `limit`.
+- Git Bash on Windows can turn Thai text in `curl -d` into `????`. Send a UTF-8 file with `--data-binary @file.json`.
+
+## Testing
+
+```bash
+cd api
+go test ./...     # integration tests are skipped without TEST_DATABASE_URL
+```
+
+With integration tests (the database name must end in `_test`, because the tests delete table data):
+
+```bash
+export TEST_DATABASE_URL='postgres://marketplace:dev@127.0.0.1:5432/marketplace_test?sslmode=disable'
+DATABASE_URL="$TEST_DATABASE_URL" scripts/migrate.sh
+go test -count=1 ./...
+```
+
+`scripts/verify.sh` runs gofmt, vet, `test -race` and the integration tests together. `-race` needs gcc. Without it (common on Windows), run the tests in Docker from PowerShell in the `api` folder:
+
+```powershell
+docker run --rm --network api_default -v "${PWD}:/src:ro" -w /src -e TEST_DATABASE_URL='postgres://marketplace:dev@db:5432/marketplace_test?sslmode=disable' golang:1.25 go test -race -count=1 ./...
+```
+
+## Key decisions and trade-offs
+
+| Choice | Why | Cost |
+|---|---|---|
+| pgx with plain SQL, no ORM | Every query is visible | `Scan` code and migrations are written by hand |
+| Keyset pagination | Does not slow down on deep pages; inserts do not cause repeated rows | No jumping to page N, no total count, ordered by ID only |
+| Store chosen by flag | No silent fallback to memory | Must be set explicitly |
+
+## More documents
+
+- [CONTEXT.md](CONTEXT.md): vocabulary, domain rules and package boundaries
+- [PROJECT_STATE.md](PROJECT_STATE.md): progress and known issues (in Thai)
+- [lessons/](lessons/): the lessons in order (in Thai)

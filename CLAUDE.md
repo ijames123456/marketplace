@@ -1,0 +1,32 @@
+# CLAUDE.md
+
+This is a **learning project**: the learner knows Vue and is learning Go and React through the capstone in `api/`.
+
+@CONTEXT.md
+
+## Starting work
+- Read `PROJECT_STATE.md` first. The overall plan is in `ROADMAP.md`.
+- When work changes the status, update `PROJECT_STATE.md`.
+
+## How to work
+- Reply to the learner and write lessons in Thai. Code and comments in `api/` are in English.
+- README.md, CONTEXT.md and CLAUDE.md are written in English.
+- **Do not put solutions to the learner's exercises in `api/`** (listed under "In Progress" in PROJECT_STATE) unless the learner asks.
+- Code comments explain "why" for teaching purposes; keep that style.
+- Report faithfully: separate what was run, what was not run, and what was skipped.
+
+## Commands (in `api/`)
+- Checks: `gofmt -l .` · `go vet ./...` · `go test -count=1 ./...`
+- Integration tests need `TEST_DATABASE_URL`; otherwise they are skipped.
+- On this machine (Windows):
+  - No gcc: run `-race` in the `golang:1.25` image (command in README).
+  - Port 5432 belongs to another project. **Do not stop that container**; use `DB_PORT=5433`.
+  - Run `scripts/*.sh` with Git Bash, not the WSL `bash`.
+
+## Code rules
+- A change in API behaviour must also update `openapi.yaml` (there is no contract test yet).
+- Every Repository must pass `internal/catalog/repotest`.
+- SQL uses `$n` placeholders only; never build it from input.
+- Migrations are forward-only: never edit an applied file, add a new one.
+- Integration tests delete data: use only a database whose name ends in `_test`.
+- Never log the DSN or query strings; never send internal error text to clients.

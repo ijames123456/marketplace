@@ -1,0 +1,125 @@
+# PROJECT_STATE
+
+> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: ยืนยัน pgx + PostgreSQL บนเครื่องผู้เรียน
+
+## Current
+- Week: 1
+- Phase: Go Backend
+- Milestone: M1 (เริ่มแล้ว)
+- สถานะ: บทที่ 1–6 เสร็จ; Go+pgx และ checklist 5.7 ของบทที่ 3 ยืนยันบนเครื่องผู้เรียนแล้ว (8 ธ.ค. 2026) · เหลือ Exercise ของผู้เรียน
+- หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
+
+## Decisions Log
+| วันที่ | การตัดสินใจ | เหตุผล | สถานะ |
+|---|---|---|---|
+| 2026-12-01 | Portfolio หลัก = Capstone; Learning Platform จำกัด 6 ชม. | เวลา 168 ชม. ไม่พอทำทั้งสองอย่างเต็มรูปแบบ | อนุมัติ (v2 prompts) |
+| 2026-12-01 | Go เป็นเจ้าของ Business Logic และ DB | Human/Agent ใช้ Logic ชุดเดียว | อนุมัติ (v2 prompts) |
+| 2026-12-01 | MCP Server เขียนด้วย Go (go-sdk v1.7+) | เรียก Service Layer ตรง; SDK รองรับ Spec 2026-07-28 | รออนุมัติ |
+| 2026-12-01 | sqlc + pgx | Type-safe, SQL โปร่งใส | **แก้แล้ว 2026-12-05: ใช้ pgx ตรง ๆ ในบทที่ 3** (sqlc รันใน sandbox ไม่ได้) sqlc เป็น refactor ทางเลือกภายหลัง |
+| 2026-12-05 | POST /products: เซิร์ฟเวอร์ออก ID (`p_`+crypto/rand 128 บิต), body ≤ 64 KiB, DisallowUnknownFields, 400/413/415/422 | กัน upsert เขียนทับ, กัน body ใหญ่/typo | รออนุมัติ |
+| 2026-12-05 | เลื่อน pagination จากบทที่ 4 ไปบทที่ 5 | ต้องแก้ Repository interface + โค้ด pgx ที่ยังคอมไพล์จริงไม่ได้ | ทำแล้ว (บทที่ 5) |
+| 2026-12-08 | Pagination แบบ keyset (id > after) + cursor opaque (base64url ของ id) + `next_cursor` null ที่หน้าสุดท้าย; default 20 / max 100; ย้าย in_stock ลง Repository; Limit<1 = error | OFFSET ช้าลงตามความลึกและซ้ำแถวเมื่อมีการแทรก; กรองหลัง LIMIT ให้หน้าผิด | รออนุมัติ |
+| 2026-12-08 | Repository.Search รับ `SearchParams` (breaking change ของ interface) | ต้องส่ง limit/after/in_stock ลงฐานข้อมูล | ทำแล้ว |
+| 2026-12-05 | เลือก store ด้วย flag `-store memory\|postgres` ไม่ fallback เงียบ | กันข้อมูลหายใน production เมื่อลืมตั้ง DATABASE_URL | รออนุมัติ |
+| 2026-12-05 | PostgreSQL 16 สำหรับ dev; migration เป็น SQL + `scripts/migrate.sh` (forward-only) | ซัพพอร์ตถึง 2028-11; ก่อน W8 พิจารณา golang-migrate/goose | รออนุมัติ |
+| 2026-12-05 | integration test ใช้ DB ชื่อลงท้าย `_test` เท่านั้น (TRUNCATE) | กันลบข้อมูลพัฒนา | อนุมัติ (ในโค้ด) |
+| 2026-12-01 | Human: Session Cookie · Agent: Scoped Token | เร็วและปลอดภัยพอสำหรับ MVP | รออนุมัติ |
+| 2026-12-01 | Payment = Sandbox ของ Provider จริง | ห้ามเงินจริง | อนุมัติ (v2 prompts) |
+| 2026-12-01 | Vue ใช้เปรียบเทียบเท่านั้น | ผู้เรียนรู้ Vue แล้ว | รออนุมัติ |
+| — | LLM Provider | — | **ต้องเลือก** |
+
+## Verified Versions
+| รายการ | เวอร์ชัน | ตรวจเมื่อ | แหล่ง |
+|---|---|---|---|
+| MCP Spec | 2026-07-28 | 2026-12-01 | https://blog.modelcontextprotocol.io/posts/2026-07-28/ |
+| MCP Go SDK | v1.7.0+ | 2026-12-01 | https://github.com/modelcontextprotocol/go-sdk |
+| OAuth 2.1 | draft-ietf-oauth-v2-1-17 (Draft) | 2026-12-01 | https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1 |
+| ACP | 2026-04-17 | 2026-12-01 | https://docs.stripe.com/agentic-commerce/acp |
+| UCP | 2026-01-11 | 2026-12-01 | https://developers.googleblog.com/en/under-the-hood-universal-commerce-protocol-ucp/ |
+| AP2 | v0.2 | 2026-12-01 | https://ap2-protocol.org/ap2/specification/ |
+| PostgreSQL | 19.0 GA (2026-11-19); 18.7; 16.x (ทดสอบ 16.15, ซัพพอร์ตถึง 2028-11-09) | 2026-12-04 | https://www.postgresql.org/support/versioning |
+| pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.0 | 2026-12-08 | api/go.mod |
+| Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.25; go.mod = 1.25.0 | 2026-12-08 | เครื่องผู้เรียน |
+
+## Done
+- [x] รีวิวและปรับชุด Prompt เป็น v2
+- [x] ร่าง Roadmap 8 สัปดาห์ + Cut List (ROADMAP.md)
+- [x] บทที่ 1 Go Fundamentals (lessons/w1-01-go-fundamentals.md)
+- [x] โค้ด api/internal/catalog: Product, Repository, MemoryRepository, Service + tests (go vet, go test -race ผ่าน)
+- [x] ทดสอบเฉลย Exercise ReserveStock แล้ว (ไม่ได้ใส่ใน api/ เพื่อให้ผู้เรียนทำเอง)
+- [x] บทที่ 2 context + net/http (lessons/w1-02-context-and-http.md)
+- [x] api/internal/httpapi (handler, Problem Details, middleware 4 ตัว) + cmd/api (timeouts, graceful shutdown) — go vet, go test -race ผ่าน; test ที่พึ่งเวลารัน -count=30 ผ่าน; รัน server จริงด้วย curl และ SIGINT แล้ว
+- [x] ลบ cmd/demo (แทนที่ด้วย cmd/api); MemoryRepository เช็ค ctx.Err()
+
+- [x] บทที่ 3 PostgreSQL + pgx (lessons/w1-03-postgresql-pgx.md)
+- [x] migrations/0001, scripts (migrate.sh, seed.sql, init-test-db.sql), docker-compose.yml — SQL/สคริปต์รันจริงบน PostgreSQL 16.15
+- [x] internal/catalog/repotest (contract suite) — MemoryRepository ผ่านจริง (-race)
+- [x] internal/postgres — คอมไพล์กับ pgx v5.13.0 จริง; integration test บน PostgreSQL 16 ผ่าน (`-race -count=3`, ไม่มี SKIP)
+
+- [x] บทที่ 4 POST /products + OpenAPI (lessons/w1-04-post-products-validation-openapi.md)
+- [x] httpapi/decode.go, create_test.go; catalog: AddProduct, id.go, ขีดจำกัดความยาว — go vet, gofmt, go test -race -count=3 ผ่าน; curl 201/422/400/415/413 รันจริง
+- [x] api/openapi.yaml — YAML อ่านได้, $ref ครบ, method+path ตรงกับโค้ด (ยังไม่ผ่านตัวตรวจ OpenAPI จริง)
+
+- [x] บทที่ 5 Pagination (lessons/w1-05-pagination.md)
+- [x] catalog: SearchParams/SearchInput/Page; httpapi: limit+cursor (cursor.go, paging_test.go); repotest: 10 กรณี paging — go vet, gofmt, go test -race -count=3 ผ่าน; curl เดินครบ 3 หน้า
+- [x] SQL ใหม่ของ postgres: ตรวจ 24 กรณีบน PostgreSQL 16.15 จริง + EXPLAIN keyset vs OFFSET (200,000 แถว)
+- [x] postgres/repository.go (Search ใหม่): ผ่าน contract suite กับฐานข้อมูลจริง
+- [x] openapi.yaml: เพิ่ม limit, cursor, next_cursor (ยังไม่ผ่านตัวตรวจ OpenAPI จริง)
+
+- [x] บทที่ 6 ปิด W1 (lessons/w1-06-week1-wrapup.md): ตรวจโค้ดตัวเอง พบบั๊ก SearchProducts นับ query เป็นไบต์ (ไทยถูกปฏิเสธผิด) → แก้ด้วย RuneCountInString + test (ล้มก่อน/ผ่านหลัง); เพิ่ม scripts/verify.sh (PASS/FAIL/SKIP แยกกัน; ทดสอบกิ่งไม่มี pgx แล้ว)
+- [x] Checkpoint W1: `go test -race ./...` ผ่านทุกแพ็กเกจ; checklist 5.7 ผ่าน (ขั้น 12 ปิด process ด้วย kill ไม่ใช่ Ctrl+C); Platform ข้าม
+
+## In Progress
+- [ ] ผู้เรียนทำ Exercise: บทที่ 1 ReserveStock · บทที่ 2 Problem Details สำหรับ 404/405 · บทที่ 4 ขอบเขตราคา · บทที่ 5 จำกัดความยาว cursor (เฉลยทดสอบแล้ว ไม่ได้ใส่ใน api/)
+
+## Next
+2. บทที่ 7 (W2) — TypeScript + React เทียบ Vue: หน้ารายการสินค้า + next_cursor (ไม่พึ่ง pgx; ต้องใช้ Node บนเครื่องผู้เรียน — npm ใน sandbox ติดตั้งไม่ได้) · Integration test กับ Postgres (W2, 3 ชม.) รอ pgx
+3. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
+
+## Open Questions
+- ใช้ LLM Provider ตัวไหน (มีเครดิต API อยู่แล้วหรือไม่)
+- Payment Provider ที่เปิด Test Mode ให้บัญชีไทยได้ — ตรวจก่อน W7
+- เวลาที่ผู้เรียนใช้จริงใน W1 เทียบกับ estimated_hours (21.5 ชม.)?
+- เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
+
+## Known Issues
+- เครื่องผู้เรียน (Windows) ไม่มี gcc → `go test -race` และ `scripts/verify.sh` ล้มที่ขั้น -race; รันในคอนเทนเนอร์ golang:1.25 แทน หรือติดตั้ง gcc
+- พอร์ต 5432 บนเครื่องผู้เรียนถูก testpro-poc-db-1 ใช้ → รันด้วย `DB_PORT=5433 docker compose up -d db` และใช้ 5433 ใน DATABASE_URL
+- ยังไม่ยืนยันว่า error ของ pgx ไม่เปิดเผยรหัสผ่านใน DSN
+- ILIKE กับตัวอักษรนอก ASCII ขึ้นกับ locale ของ DB
+- ไม่ทราบพฤติกรรม image postgres 18+ เรื่อง path ของ data volume — ตรวจก่อนอัปเกรด
+- ชั่วโมง W1 (ประมาณการจาก estimated_hours): บทที่ 1–6 = 21.5 ชม. เทียบแผน 15 ชม. (ไม่รวม Platform 6 ชม. ที่ข้าม) → เกิน ~6.5 ชม.; **ยังไม่ทราบเวลาจริงที่ผู้เรียนใช้** (Open Question)
+- Service.CreateProduct (เก่า) ไม่ตรวจ ID ว่าง — ควรลบเมื่อไม่มีใครใช้
+- **POST /products ไม่มี auth/rate limit และไม่ idempotent** — ห้าม deploy ก่อนทำ auth (W4) และ Idempotency-Key (Checkout)
+- ลำดับการเรียง id ใน Postgres ขึ้นกับ collation ของ DB ต่างจากการเทียบไบต์ของ Go ได้
+- keyset เรียงด้วย id เท่านั้น (ยังเรียงตามราคา/ชื่อไม่ได้); ไม่มียอดรวมทั้งหมด (ตั้งใจ)
+- openapi.yaml ไม่มี contract test เทียบกับพฤติกรรมจริง (ทำใน W2)
+- ตรวจ unknown field ใน decode.go อิงข้อความ error ของ encoding/json (เปราะ; มี test จับ)
+- Validate ยังไม่จำกัดค่าสูงสุดของ price/stock (Exercise บทที่ 4)
+- ServeMux ตอบ 404/405 เป็น text/plain จนกว่าผู้เรียนทำ Exercise บทที่ 2 (ตั้งใจให้เป็น Exercise)
+
+## File Map
+| ไฟล์ | หน้าที่ |
+|---|---|
+| AGENT_READY_PROMPTS_v2.txt | ชุด Prompt ต้นทาง |
+| ROADMAP.md | Roadmap, Cut List, Checkpoints, Portfolio Checklist |
+| PROJECT_STATE.md | สถานะโปรเจกต์ (ไฟล์นี้) |
+| README.md | ภาพรวม วิธีรันและทดสอบ |
+| CONTEXT.md | คำศัพท์ กฎของโดเมน ขอบเขตแพ็กเกจ |
+| CLAUDE.md | กติกาสำหรับ Claude Code |
+| lessons/w1-01-go-fundamentals.md | บทที่ 1 |
+| lessons/w1-02-context-and-http.md | บทที่ 2 |
+| lessons/w1-03-postgresql-pgx.md | บทที่ 3 |
+| lessons/w1-04-post-products-validation-openapi.md | บทที่ 4 |
+| lessons/w1-05-pagination.md | บทที่ 5 |
+| lessons/w1-06-week1-wrapup.md | บทที่ 6 |
+| api/scripts/verify.sh | ตรวจรวม: gofmt, vet, test -race, (+ฐานข้อมูล) แยก PASS/FAIL/SKIP |
+| api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
+| api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
+| api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |
+| api/migrations/, api/scripts/ | migration SQL, migrate.sh, seed, init-test-db |
+| api/docker-compose.yml | PostgreSQL 16 สำหรับพัฒนา |
+| api/cmd/api/ | HTTP server (main.go: timeouts, graceful shutdown) |
+| api/internal/httpapi/ | REST adapter: handler, Problem Details, middleware, tests |
+| api/ | Go module ของ Capstone (`github.com/NopparatJ/marketplace/api`) |
+| api/internal/catalog/ | Domain สินค้า: Service ที่ REST และ MCP จะใช้ร่วมกัน |

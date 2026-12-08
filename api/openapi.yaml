@@ -1,0 +1,157 @@
+# Public contract of the Marketplace REST API. The code in internal/httpapi
+# must match this file; when they disagree, that is a bug in one of them.
+# Written for OpenAPI 3.1.0. (3.2.0 also exists; nothing here needs it.)
+openapi: 3.1.0
+info:
+  title: Marketplace API
+  version: 0.1.0
+  description: >
+    Product catalog. All prices are integers in satang (1 baht = 100 satang).
+    Every error response is RFC 9457 Problem Details (application/problem+json).
+    WARNING: this early version has NO authentication. Do not expose it to
+    the internet.
+servers:
+  - url: http://localhost:8080
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Liveness check
+      responses:
+        "200":
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /products:
+    get:
+      operationId: listProducts
+      summary: Search products (one page at a time)
+      description: >
+        Results are ordered by id. To get the next page, send the next_cursor
+        of the previous response as cursor, together with the same q, in_stock
+        and limit. next_cursor is null on the last page. A cursor is an opaque
+        string: do not build or edit it.
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive text to find in the name or description.
+          schema: { type: string, maxLength: 100 }
+        - name: in_stock
+          in: query
+          description: When true, only products with stock > 0.
+          schema: { type: boolean }
+        - name: limit
+          in: query
+          description: Maximum items per page.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          description: The next_cursor of a previous response. Omit for the first page.
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page of matching products. An empty array when none match.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Product" }
+                  next_cursor:
+                    type: [string, "null"]
+                    description: Pass as cursor to get the next page; null on the last page.
+        "400": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createProduct
+      summary: Create a product
+      description: >
+        The server assigns the id. Unknown fields (including id and in_stock)
+        are rejected. The body must be a single JSON object of at most 65536 bytes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProductRequest" }
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location:
+              description: Path of the new product.
+              schema: { type: string, examples: ["/products/p_9f2c4e1a7b3d4c5e8a6b0d1f2e3c4b5a"] }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /products/{id}:
+    get:
+      operationId: getProduct
+      summary: Get one product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { $ref: "#/components/responses/Problem" }
+components:
+  schemas:
+    Product:
+      type: object
+      required: [id, name, description, price_satang, stock, in_stock]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price_satang: { type: integer, format: int64, description: "Price in satang." }
+        stock: { type: integer }
+        in_stock: { type: boolean, description: "Derived: stock > 0." }
+    CreateProductRequest:
+      type: object
+      additionalProperties: false
+      required: [name, price_satang]
+      properties:
+        name: { type: string, maxLength: 200, description: "Not blank after trimming." }
+        description: { type: string, maxLength: 2000 }
+        price_satang: { type: integer, format: int64, exclusiveMinimum: 0 }
+        stock: { type: integer, minimum: 0, default: 0 }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, examples: ["about:blank"] }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+  responses:
+    Problem:
+      description: Error (RFC 9457 Problem Details).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }

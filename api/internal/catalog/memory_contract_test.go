@@ -1,0 +1,17 @@
+package catalog_test
+
+import (
+	"testing"
+
+	"github.com/NopparatJ/marketplace/api/internal/catalog"
+	"github.com/NopparatJ/marketplace/api/internal/catalog/repotest"
+)
+
+// The external test package (catalog_test) is required here: repotest imports
+// catalog, so a test inside package catalog importing repotest would be an
+// import cycle.
+func TestMemoryRepositoryContract(t *testing.T) {
+	repotest.Run(t, func(t *testing.T) catalog.Repository {
+		return catalog.NewMemoryRepository()
+	})
+}

@@ -1,0 +1,2 @@
+# Keep LF everywhere: shell scripts break with CRLF, and gofmt reports CRLF files.
+* text=auto eol=lf

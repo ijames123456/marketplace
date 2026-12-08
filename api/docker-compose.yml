@@ -1,0 +1,27 @@
+# Local development database. NOT a production setup.
+#
+#   docker compose up -d db          # start (first start also creates marketplace_test)
+#   docker compose down              # stop, keep data
+#   docker compose down -v           # stop and DELETE all data
+services:
+  db:
+    # Tested against PostgreSQL 16 (supported until Nov 2028, see lesson 3).
+    image: postgres:16
+    environment:
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: dev # development only; production secrets never live in a file in git
+      POSTGRES_DB: marketplace
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432" # this machine only; set DB_PORT if 5432 is taken
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Scripts in this folder run once, when the data directory is first created.
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketplace -d marketplace"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
