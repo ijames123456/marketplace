@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "vitest"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    // Testing Library queries such as findByText throw on failure, so they are the assertion.
+    "vitest/expect-expect": "off",
+    // A style preference: the type check already covers how the mocks are used.
+    "vitest/require-mock-type-parameters": "off"
+  }
+}

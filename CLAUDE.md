@@ -16,7 +16,7 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 - Report faithfully: separate what was run, what was not run, and what was skipped.
 
 ## Commands (in `api/`)
-- Checks: `gofmt -l .` · `go vet ./...` · `go test -count=1 ./...`
+- Checks: `gofmt -l .` · `go vet ./...` · `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...` (version as in CI; an installed `golangci-lint` may be older) · `go test -count=1 ./...`
 - Integration tests need `TEST_DATABASE_URL`; otherwise they are skipped.
 - On this machine (Windows):
   - No gcc: run `-race` in the `golang:1.26` image (command in README).
@@ -24,7 +24,7 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
   - Run `scripts/*.sh` with Git Bash, not the WSL `bash`.
 
 ## Commands (in `web/`)
-- `npm test` · `npm run build` (includes the type check)
+- `npm run lint` · `npm test` · `npm run build` (includes the type check)
 
 ## Code rules
 - A change in API behaviour must also update `openapi.yaml` (`internal/httpapi/contract_test.go` checks responses only).

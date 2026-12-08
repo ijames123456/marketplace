@@ -256,7 +256,7 @@ func TestClientDisconnectCancelsContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resp, err := http.DefaultClient.Do(req); err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close() // the test is already failing
 		t.Fatal("expected the client to give up")
 	}
 
