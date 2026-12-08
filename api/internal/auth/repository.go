@@ -1,0 +1,25 @@
+package auth
+
+import (
+	"context"
+	"time"
+)
+
+// Repository stores users and sessions. Every implementation must pass
+// authtest.Run.
+type Repository interface {
+	// CreateUser stores u, or returns ErrEmailTaken. The check and the insert
+	// are one step, so two registrations cannot both win.
+	CreateUser(ctx context.Context, u User) error
+	// UserByEmail returns the user with exactly that email, or ErrNotFound.
+	UserByEmail(ctx context.Context, email string) (User, error)
+	// CreateSession stores s, or returns ErrNotFound when s.UserID is unknown.
+	CreateSession(ctx context.Context, s Session) error
+	// UserBySession returns the owner of the session, or ErrNotFound when
+	// there is none or it expires at or before now. now is a parameter so
+	// every implementation follows the same clock and tests can move it.
+	UserBySession(ctx context.Context, tokenHash []byte, now time.Time) (User, error)
+	// DeleteSession removes the session. A missing session is not an error:
+	// logging out twice must work.
+	DeleteSession(ctx context.Context, tokenHash []byte) error
+}

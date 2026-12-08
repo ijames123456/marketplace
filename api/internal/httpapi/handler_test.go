@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
@@ -27,11 +28,22 @@ func seededRepo() *catalog.MemoryRepository {
 
 // newHandler returns the full handler (middleware included) and a buffer
 // holding everything that was logged.
-// repo backs the Service; timeout is the per-request deadline.
+// repo backs the catalog; timeout is the per-request deadline. Users live in
+// a new memory repository.
 func newHandler(repo catalog.Repository, timeout time.Duration) (http.Handler, *bytes.Buffer) {
+	return newHandlerWith(repo, auth.NewMemoryRepository(), timeout)
+}
+
+// newHandlerWith is newHandler with the user storage chosen by the caller.
+func newHandlerWith(repo catalog.Repository, users auth.Repository, timeout time.Duration) (http.Handler, *bytes.Buffer) {
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return NewHandler(catalog.NewService(repo), logger, timeout), logs
+	// The cheapest cost argon2 allows here: the real one is slow under -race.
+	authSvc, err := auth.NewService(users, auth.HashParams{Memory: 64, Time: 1, Threads: 1})
+	if err != nil {
+		panic(err) // only when the system has no randomness
+	}
+	return NewHandler(catalog.NewService(repo), authSvc, logger, timeout), logs
 }
 
 // get sends GET target to h and returns the recorded response.

@@ -196,7 +196,7 @@ flowchart TD
 |---|---|---|
 | ภาษาของ MCP Server | Go (official go-sdk v1.7+) | ใช้ Service Layer เดียวกับ REST โดยตรง; SDK รองรับ Spec 2026-07-28 |
 | Postgres access | sqlc + pgx | Type-safe, SQL ชัด, ไม่ซ่อน Query |
-| Auth ของ Human | Session Cookie | ง่ายและปลอดภัยกว่าสำหรับ Web App ของตัวเอง |
+| Auth ของ Human | Session Cookie (อนุมัติ 2026-12-08) | ง่ายและปลอดภัยกว่าสำหรับ Web App ของตัวเอง |
 | Auth ของ Agent | Agent Token มี Scope (hash เก็บใน DB) | ทำได้ใน 2 ชม.; OAuth เต็มรูปแบบอยู่ใน Advanced |
 | LLM Provider | เลือก 1 ตัวที่คุณมีเครดิต | Adapter Interface รองรับการเปลี่ยนภายหลัง |
 | Payment Sandbox | Provider ที่เปิดให้บัญชีไทยใช้ Test Mode ได้ (ตรวจก่อน W7) | ต้องเป็น Provider จริง ไม่ใช่ Mock |

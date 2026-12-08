@@ -1,5 +1,5 @@
 // Package httpapi is the REST adapter: it translates HTTP into calls on
-// catalog.Service and translates the results (and errors) back into HTTP.
+// catalog.Service and auth.Service and translates the results (and errors) back into HTTP.
 // It contains no business rules.
 package httpapi
 
@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 )
 
@@ -21,22 +22,27 @@ import (
 // logger.
 type handler struct {
 	svc    *catalog.Service
+	auth   *auth.Service
 	logger *slog.Logger
 }
 
 // NewHandler builds the routes and wraps them in middleware.
-// svc runs the use cases, logger receives access and error logs, and
+// svc and authSvc run the use cases, logger receives access and error logs, and
 // requestTimeout is the deadline given to every request. It returns the
 // complete http.Handler.
-func NewHandler(svc *catalog.Service, logger *slog.Logger, requestTimeout time.Duration) http.Handler {
-	h := &handler{svc: svc, logger: logger}
+func NewHandler(svc *catalog.Service, authSvc *auth.Service, logger *slog.Logger, requestTimeout time.Duration) http.Handler {
+	h := &handler{svc: svc, auth: authSvc, logger: logger}
 
 	// Go 1.22+ ServeMux understands methods and {wildcards} in patterns.
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /products", h.listProducts)
 	mux.HandleFunc("GET /products/{id}", h.getProduct)
-	mux.HandleFunc("POST /products", h.createProduct)
+	mux.HandleFunc("POST /products", h.requireUser(h.createProduct))
+	mux.HandleFunc("POST /users", h.register)
+	mux.HandleFunc("POST /sessions", h.login)
+	mux.HandleFunc("DELETE /sessions/current", h.logout)
+	mux.HandleFunc("GET /me", h.requireUser(h.me))
 
 	// First in the list = outermost. The ID must exist before the logger runs,
 	// and the logger must sit outside recoverer so it also records panics as 500.
@@ -44,6 +50,7 @@ func NewHandler(svc *catalog.Service, logger *slog.Logger, requestTimeout time.D
 		withRequestID,
 		logging(logger),
 		recoverer(logger),
+		crossOriginProtection(),
 		withTimeout(requestTimeout),
 	)
 }
@@ -230,9 +237,22 @@ var publicFieldName = map[string]string{"price": "price_satang"}
 // nothing.
 func (h *handler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var ve *catalog.ValidationError
+	var ave *auth.ValidationError
 	switch {
 	case errors.As(err, &ve):
 		writeProblem(w, r, http.StatusUnprocessableEntity, "the request is well-formed but breaks validation rules", toFieldProblems(ve.Fields))
+
+	case errors.As(err, &ave):
+		writeProblem(w, r, http.StatusUnprocessableEntity, "the request is well-formed but breaks validation rules", toAuthFieldProblems(ave.Fields))
+
+	case errors.Is(err, auth.ErrEmailTaken):
+		writeProblem(w, r, http.StatusConflict, "this email is already registered", nil)
+
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		writeProblem(w, r, http.StatusUnauthorized, "wrong email or password", nil)
+
+	case errors.Is(err, auth.ErrUnauthenticated):
+		writeProblem(w, r, http.StatusUnauthorized, "log in first", nil)
 
 	case errors.Is(err, catalog.ErrNotFound):
 		writeProblem(w, r, http.StatusNotFound, "product not found", nil)
@@ -263,6 +283,16 @@ func toFieldProblems(fields []catalog.FieldError) []fieldProblem {
 	out := make([]fieldProblem, len(fields))
 	for i, f := range fields {
 		out[i] = fieldProblem{Field: publicName(f.Field), Message: f.Message}
+	}
+	return out
+}
+
+// toAuthFieldProblems is toFieldProblems for auth errors, whose field names
+// are already the public ones. It returns a slice of the same length and order.
+func toAuthFieldProblems(fields []auth.FieldError) []fieldProblem {
+	out := make([]fieldProblem, len(fields))
+	for i, f := range fields {
+		out[i] = fieldProblem{Field: f.Field, Message: f.Message}
 	}
 	return out
 }

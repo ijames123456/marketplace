@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 10 ตัดสต็อกแบบ atomic
+> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 11 Login ด้วย Session Cookie
 
 ## Current
 - Week: 3
-- Phase: Backend (Inventory)
+- Phase: Backend (Auth)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -23,7 +23,12 @@
 | 2026-12-05 | เลือก store ด้วย flag `-store memory\|postgres` ไม่ fallback เงียบ | กันข้อมูลหายใน production เมื่อลืมตั้ง DATABASE_URL | รออนุมัติ |
 | 2026-12-05 | PostgreSQL 16 สำหรับ dev; migration เป็น SQL + `scripts/migrate.sh` (forward-only) | ซัพพอร์ตถึง 2028-11; ก่อน W8 พิจารณา golang-migrate/goose | รออนุมัติ |
 | 2026-12-05 | integration test ใช้ DB ชื่อลงท้าย `_test` เท่านั้น (TRUNCATE) | กันลบข้อมูลพัฒนา | อนุมัติ (ในโค้ด) |
-| 2026-12-01 | Human: Session Cookie · Agent: Scoped Token | เร็วและปลอดภัยพอสำหรับ MVP | รออนุมัติ |
+| 2026-12-01 | Human: Session Cookie | เร็วและปลอดภัยพอสำหรับ MVP | อนุมัติ 2026-12-08 (ผู้เรียนเลือกเป็นหัวข้อบทที่ 11) |
+| 2026-12-01 | Agent: Scoped Token | เร็วและปลอดภัยพอสำหรับ MVP | รออนุมัติ |
+| 2026-12-08 | argon2id (m=19 MiB, t=2, p=1, รูปแบบ PHC); รหัส 15–128 ตัวอักษร | ค่าขั้นต่ำของ OWASP/NIST (ไม่ได้เปิดเอกสารตรวจใน session) | รออนุมัติ |
+| 2026-12-08 | token สุ่ม 32 ไบต์ เก็บเฉพาะ SHA-256; cookie `__Host-session` HttpOnly/Secure/SameSite=Lax; อายุ 7 วันไม่ต่ออายุ | ฐานข้อมูลหลุดก็ใช้ login ไม่ได้ | รออนุมัติ |
+| 2026-12-08 | กัน CSRF ด้วย `http.CrossOriginProtection` ตอบ 403 Problem; สมัครแล้วไม่ login อัตโนมัติ | ไม่ต้องมี CSRF token | รออนุมัติ |
+| 2026-12-08 | ปัก golang.org/x/crypto v0.55.0 | บทนี้ไม่เปลี่ยน go directive (ใหม่กว่านี้ต้อง 1.26); GO-2026-6354/6355 อยู่ใน x/crypto/ssh ซึ่งไม่ได้ใช้ | ทำแล้ว |
 | 2026-12-01 | Payment = Sandbox ของ Provider จริง | ห้ามเงินจริง | อนุมัติ (v2 prompts) |
 | 2026-12-01 | Vue ใช้เปรียบเทียบเท่านั้น | ผู้เรียนรู้ Vue แล้ว | รออนุมัติ |
 | — | LLM Provider | — | **ต้องเลือก** |
@@ -80,8 +85,10 @@
 - [x] Refactor ตามกฎใหม่ใน CLAUDE.md (doc comment ทุกฟังก์ชัน + ห้าม nesting) ทั้ง api/ และ web/src (เพิ่ม web/src/abortable.ts) — ไม่เปลี่ยนพฤติกรรม: gofmt, vet, test, integration (DB_PORT 5433, `-count=10`), `-race -count=3` (docker + ฐานข้อมูล), npm test 9 กรณีและ build ผ่าน; ชื่อ test/subtest ตรงกับก่อน refactor ครบ 158 (+58 integration); โค้ดที่ยกมาในบทที่ 1, 2, 3, 5, 8, 9, 10 ยังเป็นแบบเก่า
 - [x] ปรับดีไซน์ web/ ด้วย Tailwind CSS 4.3.5 + ฟอนต์ Noto Sans Thai (self-host) ตาม DESIGN.md — npm test 13 กรณีและ build ผ่าน; ถ่ายหน้าจอ headless ที่ 375/1280 px แล้ว; **ยังไม่ได้ตรวจ screen reader, Safari และการใช้คีย์บอร์ดอย่างเป็นระบบ**
 - [x] scripts/dev.sh รัน database, API, web ด้วยคำสั่งเดียว — ทดสอบรุ่นปัจจุบันบน Windows (Git Bash) โดย stub docker; ยังไม่ได้ทดสอบกับ docker compose จริง, Ctrl+C จริง และ Linux
+- [x] บทที่ 11 Login (lessons/w3-11-session-login.md): internal/auth + authtest, migration 0002, POST /users, POST /sessions, DELETE /sessions/current, GET /me, CSRF — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; curl กับ memory store ผ่าน; ยังไม่ได้ลองจากเบราว์เซอร์
 
 ## In Progress
+- [x] Exercise บทที่ 11 (POST /products ต้อง login) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) และ curl กับ memory store ผ่าน
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
 - [x] แก้ผล code review ของบทที่ 9: checkbox หลุดระหว่าง debounce (useEffectEvent), ลิงก์กลับเก็บคำค้นไว้, README ต้องใช้ Node 22.22, PROJECT_STATE เป็น LF — npm test 11 กรณีและ build ผ่าน; ยังไม่ได้ลองในเบราว์เซอร์
@@ -107,7 +114,14 @@
 - ไม่ทราบพฤติกรรม image postgres 18+ เรื่อง path ของ data volume — ตรวจก่อนอัปเกรด
 - ชั่วโมง W1 (ประมาณการจาก estimated_hours): บทที่ 1–6 = 21.5 ชม. เทียบแผน 15 ชม. (ไม่รวม Platform 6 ชม. ที่ข้าม) → เกิน ~6.5 ชม.; **ยังไม่ทราบเวลาจริงที่ผู้เรียนใช้** (Open Question)
 - Service.CreateProduct (เก่า) ไม่ตรวจ ID ว่าง — ควรลบเมื่อไม่มีใครใช้
-- **POST /products ไม่มี auth/rate limit และไม่ idempotent** — ห้าม deploy ก่อนทำ auth (W4) และ Idempotency-Key (Checkout)
+- **POST /products: ผู้ใช้ที่สมัครได้ทุกคนสร้างสินค้าได้ (ยังไม่มี authorization), ไม่มี rate limit และไม่ idempotent** — ห้าม deploy
+- **POST /users, POST /sessions ไม่มี rate limit** — เดารหัสได้ และ argon2 19 MiB ต่อครั้งทำให้หน่วยความจำหมดได้
+- POST /users ตอบ 409 จึงเปิดเผยว่าอีเมลไหนสมัครแล้ว; ไม่มียืนยันอีเมล, ตรวจรหัสที่เคยรั่ว, เปลี่ยนรหัส, ออกจากทุกอุปกรณ์
+- session หมดอายุไม่ถูกลบ; login ใหม่ไม่ยกเลิก session เก่า
+- 401 ไม่มี header WWW-Authenticate
+- cookie `Secure` บน `http://localhost` ทดสอบด้วย curl เท่านั้น (Safari อาจไม่ยอมรับ) — ลองใน Chrome, Firefox, Safari ตอนทำหน้า login
+- CLAUDE.md ยังบอกว่าทุก Repository ต้องผ่าน `catalog/repotest` (auth ใช้ `auth/authtest`) และยังไม่มีกฎ "ห้าม log อีเมล/รหัสผ่าน/token" — รอผู้เรียนอนุมัติก่อนแก้
+- auth.ValidationError ซ้ำกับของ catalog (แยกออกเมื่อมี domain ที่สาม)
 - ลำดับการเรียง id ใน Postgres ขึ้นกับ collation ของ DB ต่างจากการเทียบไบต์ของ Go ได้
 - keyset เรียงด้วย id เท่านั้น (ยังเรียงตามราคา/ชื่อไม่ได้); ไม่มียอดรวมทั้งหมด (ตั้งใจ)
 - contract test ตรวจเฉพาะ response: ฟิลด์เกินและข้อจำกัดของ request ยังไม่ถูกตรวจ
@@ -141,6 +155,8 @@
 | .github/workflows/ci.yml | GitHub Actions: ตรวจ api/ และ web/ เมื่อมี PR หรือ push เข้า main |
 | .github/workflows/security.yml | ตรวจช่องโหว่ dependency/stdlib และ secret ที่หลุดใน git |
 | lessons/w3-10-atomic-stock.md | บทที่ 10 |
+| lessons/w3-11-session-login.md | บทที่ 11 |
+| api/internal/auth/ | user, รหัสผ่าน, session; authtest = contract suite |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
 | api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |

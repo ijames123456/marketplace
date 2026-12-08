@@ -2,9 +2,9 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a product list page (React) work. Auth, cart, MCP, agent and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a product list page (React) work, and the API has login with a session cookie. Cart, MCP, agent and payment are not built yet.
 
-> ⚠️ There is no authentication or rate limiting. Use it on a development machine only; do not expose it to the internet.
+> ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
 ## Architecture
 
@@ -16,6 +16,10 @@ flowchart LR
   S --> R{{catalog.Repository}}
   R --> MEM[MemoryRepository]
   R --> PG[internal/postgres] --> DB[(PostgreSQL 16)]
+  H --> A[auth.Service]
+  A --> AR{{auth.Repository}}
+  AR --> AMEM[MemoryRepository]
+  AR --> PG
 ```
 
 ## Quick start (no database)
@@ -83,13 +87,23 @@ The full contract is in [api/openapi.yaml](api/openapi.yaml).
 | GET | `/healthz` | Liveness check |
 | GET | `/products` | Search: `q`, `in_stock`, `limit` (1–100, default 20), `cursor` |
 | GET | `/products/{id}` | Get one product |
-| POST | `/products` | Create a product (the server assigns the ID) |
+| POST | `/products` | Create a product (login required; the server assigns the ID) |
+| POST | `/users` | Register (password of 15–128 characters) |
+| POST | `/sessions` | Log in; sets the session cookie |
+| DELETE | `/sessions/current` | Log out |
+| GET | `/me` | The logged-in user |
 
 ```bash
-curl -H 'Content-Type: application/json' \
+body='{"email":"me@example.com","password":"a long enough password"}'
+curl -H 'Content-Type: application/json' -d "$body" localhost:8080/users
+curl -c jar.txt -H 'Content-Type: application/json' -d "$body" localhost:8080/sessions
+curl -b jar.txt localhost:8080/me
+curl -b jar.txt -H 'Content-Type: application/json' \
   -d '{"name":"Keyboard","price_satang":129000,"stock":3}' \
   localhost:8080/products
 ```
+
+`jar.txt` keeps the session cookie.
 
 - Prices are integers in satang (`129000` = 1,290 baht).
 - Errors use Problem Details (RFC 9457), except 404/405 for unknown routes, which are still plain text.
@@ -129,6 +143,7 @@ docker run --rm --network api_default -v "${PWD}:/src:ro" -w /src -e TEST_DATABA
 |---|---|---|
 | pgx with plain SQL, no ORM | Every query is visible | `Scan` code and migrations are written by hand |
 | Keyset pagination | Does not slow down on deep pages; inserts do not cause repeated rows | No jumping to page N, no total count, ordered by ID only |
+| Session cookie, not JWT | Logout takes effect at once; page scripts cannot read it | One database lookup per authenticated request |
 | Store chosen by flag | No silent fallback to memory | Must be set explicitly |
 
 ## More documents
