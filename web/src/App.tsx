@@ -1,40 +1,49 @@
 import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { Link, Route, Routes, useSearchParams } from "react-router";
+import { AuthProvider } from "./auth";
+import { LoginPage, RegisterPage } from "./AuthPages";
 import { ProductDetailPage } from "./ProductDetail";
 import { ProductResults } from "./ProductResults";
-import { button, container, focusRing, link, Notice, surface } from "./ui";
+import { button, container, focusRing, input, link, Notice, surface } from "./ui";
+import { UserMenu } from "./UserMenu";
 
 /**
  * The route table. The router itself is added outside (main.tsx or a test).
- * @returns the page layout with the route that matches the current URL
+ * @returns the page layout with the route that matches the current URL, inside AuthProvider
  */
 export function App() {
   return (
-    <>
+    // Everything that asks "who is logged in?" must be inside the provider.
+    <AuthProvider>
       <Header />
       <main className={`${container} py-6`}>
         <Routes>
           <Route path="/" element={<ProductListPage />} />
           <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="*" element={<UnknownPage />} />
         </Routes>
       </main>
-    </>
+    </AuthProvider>
   );
 }
 
 /**
  * The bar shown on every page.
- * @returns the header with the site name, which links to /
+ * @returns the header with the site name, which links to /, and the user menu
  */
 function Header() {
   return (
     <header className="border-b border-stone-200 bg-white">
-      <h1 className={`${container} py-3 text-xl font-bold`}>
-        <Link to="/" className={`inline-block py-1.5 ${focusRing}`}>
-          Marketplace
-        </Link>
-      </h1>
+      <div className={`${container} flex flex-wrap items-center justify-between gap-x-4 py-3`}>
+        <h1 className="text-xl font-bold">
+          <Link to="/" className={`inline-block py-1.5 ${focusRing}`}>
+            Marketplace
+          </Link>
+        </h1>
+        <UserMenu />
+      </div>
     </header>
   );
 }
@@ -115,7 +124,7 @@ function ProductListPage() {
       <form onSubmit={submit} className={`${surface} mb-6 flex flex-wrap items-center gap-3 p-4`}>
         {/* A controlled input is v-model written out by hand. */}
         <input
-          className={`min-h-10 w-full rounded-lg border border-stone-500 px-3 placeholder:text-stone-500 sm:w-auto sm:flex-1 ${focusRing}`}
+          className={`${input} sm:w-auto sm:flex-1`}
           aria-label="ค้นหาสินค้า"
           placeholder="ค้นหาสินค้า"
           maxLength={100}

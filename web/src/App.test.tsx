@@ -1,51 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { StrictMode } from "react";
-import { MemoryRouter } from "react-router";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { App } from "./App";
-
-/**
- * Builds an API product for a test reply.
- * @param id - the product ID
- * @param name - the product name
- * @returns a product in stock with a fixed price
- */
-const product = (id: string, name: string) => ({
-  id, name, description: "", price_satang: 189000, stock: 1, in_stock: true,
-});
-/**
- * Builds a fake fetch response.
- * @param body - the value sent as the JSON body
- * @param status - the HTTP status; 200 by default
- * @returns a Response
- */
-const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-
-/**
- * Replaces the global fetch with a mock for the current test.
- * @param handler - builds the response from the request's query parameters
- * @returns the mock, so a test can inspect the URLs that were requested
- */
-function stubFetch(handler: (params: URLSearchParams) => Response) {
-  const mock = vi.fn(async (url: string) => handler(new URL(url, "http://x").searchParams));
-  vi.stubGlobal("fetch", mock);
-  return mock;
-}
-
-/**
- * Renders App inside StrictMode and a MemoryRouter.
- * MemoryRouter keeps the URL in memory, so each test picks its own start page.
- * @param path - the URL to start at; "/" by default
- * @returns the render result of Testing Library
- */
-const renderApp = (path = "/") =>
-  render(
-    <StrictMode>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </StrictMode>,
-  );
+import { product, renderApp, reply, stubFetch } from "./test-utils";
 
 afterEach(() => {
   cleanup();
@@ -115,12 +70,11 @@ test("typing searches without pressing the button, once", async () => {
 
 test("clicking a product opens its detail page and the link goes back", async () => {
   const item = product("p1", "First");
-  const mock = vi.fn(async (url: string) =>
-    url.startsWith("/api/products/p1")
+  stubFetch((_, path) =>
+    path === "/api/products/p1"
       ? reply({ ...item, description: "Full details" })
       : reply({ items: [item], next_cursor: null }),
   );
-  vi.stubGlobal("fetch", mock);
   renderApp();
 
   fireEvent.click(await screen.findByRole("link", { name: "First" }));
@@ -149,6 +103,7 @@ test("a server error on the detail page can be retried", async () => {
 });
 
 test("an unknown URL shows a page-not-found message", () => {
+  stubFetch(() => reply({ items: [], next_cursor: null }));
   renderApp("/nothing/here");
   screen.getByText("ไม่พบหน้านี้");
 });
@@ -196,11 +151,8 @@ test("the page-not-found message links to the product list", async () => {
 
 test("the link back from a product keeps the search", async () => {
   const item = product("p1", "First");
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) =>
-      url.startsWith("/api/products/p1") ? reply(item) : reply({ items: [item], next_cursor: null }),
-    ),
+  stubFetch((_, path) =>
+    path === "/api/products/p1" ? reply(item) : reply({ items: [item], next_cursor: null }),
   );
   renderApp("/?q=usb&in_stock=true");
 

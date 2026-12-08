@@ -11,10 +11,14 @@ export const container = "mx-auto max-w-5xl px-4";
 export const surface = "rounded-xl border border-stone-200 bg-white";
 /** A text link. A string, not a component, so <Link> keeps all its own props. */
 export const link = `inline-block py-2 font-medium text-indigo-600 hover:text-indigo-700 ${focusRing}`;
+/** A text box. The caller adds its own width rules. */
+export const input = `min-h-10 w-full rounded-lg border border-stone-500 px-3 placeholder:text-stone-500 ${focusRing}`;
+/** The red box behind every error message. */
+export const alertBox = "rounded-xl border border-red-200 bg-red-50 p-4 text-red-700";
 /** The primary (filled) button. */
-export const button = `min-h-10 rounded-lg bg-indigo-600 px-4 font-medium text-white hover:bg-indigo-700 ${focusRing}`;
+export const button = `min-h-10 rounded-lg bg-indigo-600 px-4 font-medium text-white hover:bg-indigo-700 disabled:opacity-60 ${focusRing}`;
 /** The secondary (outlined) button. */
-export const outlineButton = `min-h-10 rounded-lg border border-indigo-600 bg-white px-4 font-medium text-indigo-600 hover:bg-indigo-50 ${focusRing}`;
+export const outlineButton = `min-h-10 rounded-lg border border-indigo-600 bg-white px-4 font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 ${focusRing}`;
 
 /**
  * Says whether a product can be bought. Text carries the meaning, not only color.
@@ -54,7 +58,7 @@ export function Loading() {
  */
 export function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+    <div role="alert" className={`${alertBox} mt-4 flex flex-wrap items-center justify-between gap-3`}>
       <p>โหลดไม่สำเร็จ: {error}</p>
       <button onClick={onRetry} className={outlineButton}>ลองใหม่</button>
     </div>
