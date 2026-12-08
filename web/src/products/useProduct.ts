@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { unlessAborted } from "../shared/abortable";
 import { fetchProduct, type Product } from "../api/products";
-import { errorMessage } from "../shared/errorMessage";
 
 // One state value instead of several: "ready without a product" cannot happen.
 type State =
   | { status: "loading" }
   | { status: "ready"; product: Product }
   | { status: "missing" }
-  | { status: "error"; error: string };
+  | { status: "error"; error: unknown };
 
 /**
  * Loads one product and lets the caller retry after an error.
@@ -26,7 +25,7 @@ export function useProduct(id: string) {
     // unlessAborted drops a response that arrives after the cleanup below.
     fetchProduct(id, signal)
       .then(unlessAborted(signal, (product: Product | null) => setState(loadedState(product))))
-      .catch(unlessAborted(signal, (err: unknown) => setState({ status: "error", error: errorMessage(err) })));
+      .catch(unlessAborted(signal, (err: unknown) => setState({ status: "error", error: err })));
     return () => controller.abort();
   }, [id, attempt]);
 

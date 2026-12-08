@@ -51,3 +51,19 @@ test.each([
   initPreferences();
   expect(document.documentElement.dataset.theme).toBe(theme);
 });
+
+test("a failed load is explained in the chosen language", async () => {
+  stubFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+  renderApp();
+  expect((await screen.findByRole("alert")).textContent).toContain("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
+
+  fireEvent.click(screen.getByRole("button", { name: "English" }));
+  expect(screen.getByRole("alert").textContent).toContain("Cannot reach the server");
+});
+
+test("a choice saved by another tab is applied", () => {
+  initPreferences();
+  localStorage.setItem("theme", "dark");
+  window.dispatchEvent(new StorageEvent("storage", { key: "theme" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+});

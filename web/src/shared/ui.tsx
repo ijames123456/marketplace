@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { useMessages } from "./preferences";
 
 /** The keyboard focus outline, shared by everything clickable. */
-export const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
+export const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400";
 /** The centered page width, shared by the header and the content. */
 export const container = "mx-auto max-w-5xl px-4";
 /** The white bordered box behind the search form and products. */

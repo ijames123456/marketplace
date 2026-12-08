@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router";
 import type { Product } from "../api/products";
+import { loadMessage } from "../shared/errorMessage";
 import { formatSatang } from "../shared/format";
 import { useMessages } from "../shared/preferences";
 import type { ProductState } from "../shared/routerState";
@@ -36,7 +37,7 @@ export function ProductResults({ q, inStock }: { q: string; inStock: boolean }) 
       </ul>
 
       {status === "loading" && <Loading />}
-      {status === "error" && <LoadError error={error} onRetry={retry} />}
+      {status === "error" && <LoadError error={loadMessage(error, t)} onRetry={retry} />}
       {status === "ready" && hasMore && (
         <button onClick={loadMore} className={`${outlineButton} mx-auto mt-6 block w-full sm:w-auto`}>
           {t.loadMore}
@@ -61,7 +62,7 @@ function ProductCard({ product: p, search }: { product: Product; search: string 
         <Link
           to={`/products/${encodeURIComponent(p.id)}`}
           state={{ search } satisfies ProductState}
-          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-indigo-600"
+          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-indigo-600 dark:focus-visible:after:outline-indigo-400"
         >
           {p.name}
         </Link>

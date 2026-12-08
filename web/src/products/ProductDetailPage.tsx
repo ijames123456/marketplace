@@ -1,6 +1,7 @@
 import { Link, useLocation, useParams } from "react-router";
 import type { Product } from "../api/products";
 import { AddToCart } from "../cart/AddToCart";
+import { loadMessage } from "../shared/errorMessage";
 import { formatSatang } from "../shared/format";
 import { useMessages } from "../shared/preferences";
 import type { ProductState } from "../shared/routerState";
@@ -53,7 +54,7 @@ function ProductDetail({ id }: { id: string }) {
         </Notice>
       );
     case "error":
-      return <LoadError error={state.error} onRetry={retry} />;
+      return <LoadError error={loadMessage(state.error, t)} onRetry={retry} />;
     case "ready":
       return <ProductArticle product={state.product} />;
   }

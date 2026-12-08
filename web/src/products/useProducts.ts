@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { unlessAborted } from "../shared/abortable";
 import { fetchProducts, type Product, type ProductPage } from "../api/products";
-import { errorMessage } from "../shared/errorMessage";
 
 type Status = "loading" | "ready" | "error";
 
@@ -12,13 +11,13 @@ type Status = "loading" | "ready" | "error";
  * the caller remounts it (with `key`) when the filters change.
  * @param q - the search text
  * @param inStock - whether only products in stock are listed
- * @returns the items so far, status, error text, hasMore, loadMore() and retry()
+ * @returns the items so far, status, thrown error, hasMore, loadMore() and retry()
  */
 export function useProducts(q: string, inStock: boolean) {
   const [items, setItems] = useState<Product[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("loading");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null); // the thrown value; the view translates it
   // Which page to fetch. A new object (even with the same cursor) fetches again.
   const [request, setRequest] = useState<{ cursor: string | null }>({ cursor: null });
 
@@ -35,7 +34,7 @@ export function useProducts(q: string, inStock: boolean) {
       )
       .catch(
         unlessAborted(signal, (err: unknown) => {
-          setError(errorMessage(err));
+          setError(err);
           setStatus("error");
         }),
       );

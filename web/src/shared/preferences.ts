@@ -11,14 +11,23 @@ interface Preferences {
   theme: Theme;
 }
 
+const darkQuery = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
 let current: Preferences = { locale: "th", theme: "light" };
 
 /**
- * Reads the saved choices and puts them on <html>. Call once before rendering,
- * so the first paint already has the right colors.
+ * Reads the saved choices, puts them on <html> and keeps following the system
+ * theme and other tabs. Call once before rendering.
  */
 export function initPreferences() {
+  reload();
+  // Adding the same function twice does nothing, so calling this again is safe.
+  window.addEventListener("storage", reload); // fires when ANOTHER tab saves
+  window.matchMedia?.(darkQuery).addEventListener?.("change", reload);
+}
+
+/** Applies the saved choices, or the defaults where nothing is saved. */
+function reload() {
   apply({
     locale: read("locale") === "en" ? "en" : "th",
     theme: savedTheme() ?? systemTheme(),
@@ -90,7 +99,7 @@ function savedTheme(): Theme | null {
  * @returns the theme of the operating system; "light" where matchMedia is missing (jsdom)
  */
 function systemTheme(): Theme {
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia?.(darkQuery).matches ? "dark" : "light";
 }
 
 /**
