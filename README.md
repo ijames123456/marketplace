@@ -61,7 +61,7 @@ If port 5432 is taken, run `DB_PORT=5433 docker compose up -d --wait db` and cha
 
 [api/.env.example](api/.env.example) lists these variables.
 
-Server flags: `-addr` (default `:8080`), `-store memory|postgres`.
+Server flags: `-addr` (default `:8080`), `-store memory|postgres`, `-docs` (default off).
 
 ## Web UI
 
@@ -81,6 +81,8 @@ The dev server forwards `/api` to `http://localhost:8080`; set `API_URL` to use 
 ## API
 
 The full contract is in [api/openapi.yaml](api/openapi.yaml).
+With `-docs` (`scripts/dev.sh` sets it), Swagger UI is at <http://localhost:8080/docs>.
+It loads its scripts from unpkg.com, so it needs internet access. Use it for development only.
 
 | Method | Path | Purpose |
 |---|---|---|

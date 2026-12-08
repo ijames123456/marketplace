@@ -88,6 +88,7 @@
 - [x] บทที่ 11 Login (lessons/w3-11-session-login.md): internal/auth + authtest, migration 0002, POST /users, POST /sessions, DELETE /sessions/current, GET /me, CSRF — gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) ผ่าน; curl กับ memory store ผ่าน; ยังไม่ได้ลองจากเบราว์เซอร์
 
 ## In Progress
+- [x] Swagger UI ที่ `/docs` (flag `-docs`, checkpoint W2) — gofmt, vet, lint, test ผ่าน; Edge headless: CSS โหลดผ่าน SRI, endpoint ครบ, Try it out ของ GET /healthz ได้ 200 (login ผ่าน UI ยังไม่ได้ลอง); `-race` และ integration test ไม่ได้รัน
 - [x] Exercise บทที่ 11 (POST /products ต้อง login) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, `-race -count=3` (docker + ฐานข้อมูล) และ curl กับ memory store ผ่าน
 - [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
@@ -97,8 +98,7 @@
 - [x] Exercise บทที่ 1, 2, 4, 5 — Claude ใส่ใน api/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); gofmt, vet, test และ `-race -count=3` (docker) ผ่าน; integration test ของ postgres ไม่ได้รัน
 
 ## Next
-2. เปิด openapi.yaml ใน Swagger UI (checkpoint W2)
-3. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
+2. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
 
 ## Open Questions
 - ใช้ LLM Provider ตัวไหน (มีเครดิต API อยู่แล้วหรือไม่)

@@ -52,7 +52,7 @@ bin="$(mktemp -d "$root/.dev.XXXXXX")"
 exe="$bin/api$(go env GOEXE)"
 go build -o "$exe" ./cmd/api
 
-"$exe" -store postgres -addr "$api_addr" &
+"$exe" -store postgres -addr "$api_addr" -docs &
 api_pid=$!
 
 cd "$root/web"

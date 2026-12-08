@@ -13,7 +13,9 @@ info:
     WARNING: any registered user can create products and there is no rate
     limit. Do not expose this version to the internet.
 servers:
-  - url: http://localhost:8080
+  # The root of the origin that served this file, so Swagger UI at /docs calls the
+  # same origin whether it was opened as localhost or 127.0.0.1.
+  - url: /
 paths:
   /healthz:
     get:
