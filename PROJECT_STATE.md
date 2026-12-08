@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 9 React Router
+> อัปเดตล่าสุด: 8 ธ.ค. 2026 · โดย: บทที่ 10 ตัดสต็อกแบบ atomic
 
 ## Current
-- Week: 2
-- Phase: Frontend (React Router)
+- Week: 3
+- Phase: Backend (Inventory)
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -75,7 +75,10 @@
 - [x] บทที่ 9 React Router (lessons/w2-09-react-router-product-detail.md): route /products/:id — npm test 8 กรณีและ build ผ่าน; ดู 4 URL กับ Go API ใน Edge headless (การคลิกและ Back ในเบราว์เซอร์ยังไม่ได้ลอง)
 - [x] CI: .github/workflows/ci.yml (api: gofmt, vet, migrate, test -race กับ PostgreSQL 16; web: npm ci, test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; **ยังไม่ได้รันบน GitHub Actions**
 
+- [x] บทที่ 10 ตัดสต็อกแบบ atomic (lessons/w3-10-atomic-stock.md): Repository.ReserveStock (breaking change ของ interface) + contract test พร้อมกัน — gofmt, vet, test, integration test `-count=10` และ `-race -count=3` (docker + ฐานข้อมูล) ผ่าน
+
 ## In Progress
+- [x] Exercise บทที่ 10 (ReserveMany ใน transaction) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; integration `-count=10` และ `-race -count=3` ผ่าน
 - [x] Exercise บทที่ 9 (เก็บคำค้นไว้ใน URL) — Claude ใส่ใน web/ ตามคำขอผู้เรียน; npm test 9 กรณีและ build ผ่าน
 - [x] Exercise บทที่ 8 (ทุก status ใน openapi.yaml ต้องมี test) — Claude ใส่ใน api/ ตามคำขอผู้เรียน; gofmt, vet, test และ `-race -count=3` (docker) ผ่าน
 - [x] Exercise บทที่ 7 (debounce 300 ms) — Claude ใส่ใน web/ ตามคำขอผู้เรียน (8 ธ.ค. 2026); test 4 กรณีและ build ผ่าน
@@ -106,7 +109,8 @@
 - libopenapi-validator ปักที่ 0.14.0 (ใหม่กว่านี้ต้อง Go 1.26); go directive ใน go.mod = 1.25.7
 - ตรวจ unknown field ใน decode.go อิงข้อความ error ของ encoding/json (เปราะ; มี test จับ)
 - Validate ยังไม่จำกัดค่าสูงสุดของ stock (price จำกัดแล้ว 100,000,000 สตางค์)
-- **ReserveStock ไม่ปลอดภัยเมื่อเรียกพร้อมกัน (ขายเกินได้)** — ห้ามเปิดผ่าน HTTP/MCP ก่อนทำ atomic update ใน W3
+- ReserveStock เป็น atomic แล้ว แต่ **ห้ามเปิดผ่าน HTTP/MCP ก่อนมี auth และ Idempotency-Key**
+- Save (upsert) เขียน stock ทับได้ — ต้องคิดก่อนเพิ่ม endpoint แก้สินค้า
 
 ## File Map
 | ไฟล์ | หน้าที่ |
@@ -129,6 +133,7 @@
 | lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
 | lessons/w2-09-react-router-product-detail.md | บทที่ 9 |
 | .github/workflows/ci.yml | GitHub Actions: ตรวจ api/ และ web/ เมื่อมี PR หรือ push เข้า main |
+| lessons/w3-10-atomic-stock.md | บทที่ 10 |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
 | api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |

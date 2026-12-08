@@ -12,6 +12,20 @@ type Repository interface {
 	Get(ctx context.Context, id string) (Product, error)
 	Search(ctx context.Context, p SearchParams) ([]Product, error)
 	Save(ctx context.Context, p Product) error
+	// ReserveStock subtracts qty from the stock and returns the updated
+	// product. Check and subtraction are ONE atomic step: that is why this is a
+	// Repository method and not Get followed by Save in the Service.
+	// It returns ErrNotFound or ErrInsufficientStock and then changes nothing.
+	ReserveStock(ctx context.Context, id string, qty int) (Product, error)
+	// ReserveMany reserves every item or none of them. It returns ErrNotFound
+	// or ErrInsufficientStock and then no stock has changed.
+	ReserveMany(ctx context.Context, items []Reservation) error
+}
+
+// Reservation asks for Qty units of one product.
+type Reservation struct {
+	ID  string
+	Qty int
 }
 
 // SearchParams selects one page of products using KEYSET pagination: results
