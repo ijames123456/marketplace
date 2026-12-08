@@ -85,7 +85,7 @@
 
 - [x] บทที่ 9 React Router (lessons/w2-09-react-router-product-detail.md): route /products/:id — npm test 8 กรณีและ build ผ่าน; ดู 4 URL กับ Go API ใน Edge headless (การคลิกและ Back ในเบราว์เซอร์ยังไม่ได้ลอง)
 - [x] CI: .github/workflows/ci.yml (api: gofmt, vet, migrate, test -race กับ PostgreSQL 16; web: npm ci, test, build) — คำสั่งชุดเดียวกันรันผ่านใน docker (golang:1.25, node:24) รวม integration test ของ postgres; รันผ่านบน GitHub Actions ใน PR #3 (ขั้น lint เพิ่มภายหลัง — golangci-lint v2.15.0 และ oxlint: รันผ่านบน GitHub Actions ใน PR #7 ไม่ได้รันใน docker)
-- [x] Security: .github/workflows/security.yml (govulncheck, npm audit, gitleaks; รันซ้ำทุกวันจันทร์); ปัก `toolchain go1.26.11` เพราะ go1.25.7 มีช่องโหว่ stdlib; ไม่ใส่ CodeQL/dependency review (repo เป็น private ต้องใช้แพลนเสียเงิน)
+- [x] Security: .github/workflows/security.yml (govulncheck, npm audit, gitleaks; รันซ้ำทุกวันจันทร์); ปัก `toolchain go1.26.11` เพราะ go1.25.7 มีช่องโหว่ stdlib; เพิ่ม CodeQL (go, javascript-typescript, actions) เพราะ repo เป็น public แล้ว (รันผ่านบน GitHub Actions ใน PR #18 ไม่พบ alert); ยังไม่ใส่ dependency review (มี govulncheck และ npm audit อยู่แล้ว)
 
 - [x] บทที่ 10 ตัดสต็อกแบบ atomic (lessons/w3-10-atomic-stock.md): Repository.ReserveStock (breaking change ของ interface) + contract test พร้อมกัน — gofmt, vet, test, integration test `-count=10` และ `-race -count=3` (docker + ฐานข้อมูล) ผ่าน
 - [x] Refactor ตามกฎใหม่ใน CLAUDE.md (doc comment ทุกฟังก์ชัน + ห้าม nesting) ทั้ง api/ และ web/src (เพิ่ม web/src/abortable.ts) — ไม่เปลี่ยนพฤติกรรม: gofmt, vet, test, integration (DB_PORT 5433, `-count=10`), `-race -count=3` (docker + ฐานข้อมูล), npm test 9 กรณีและ build ผ่าน; ชื่อ test/subtest ตรงกับก่อน refactor ครบ 158 (+58 integration); โค้ดที่ยกมาในบทที่ 1, 2, 3, 5, 8, 9, 10 ยังเป็นแบบเก่า
@@ -175,7 +175,7 @@
 | lessons/w2-08-openapi-contract-test.md | บทที่ 8 |
 | lessons/w2-09-react-router-product-detail.md | บทที่ 9 |
 | .github/workflows/ci.yml | GitHub Actions: ตรวจ api/ และ web/ เมื่อมี PR หรือ push เข้า main |
-| .github/workflows/security.yml | ตรวจช่องโหว่ dependency/stdlib และ secret ที่หลุดใน git |
+| .github/workflows/security.yml | ตรวจช่องโหว่ dependency/stdlib, secret ที่หลุดใน git และ CodeQL |
 | lessons/w3-10-atomic-stock.md | บทที่ 10 |
 | lessons/w3-11-session-login.md | บทที่ 11 |
 | lessons/w3-12-react-login.md | บทที่ 12 |
