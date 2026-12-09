@@ -233,7 +233,7 @@ def test_request_shape() -> None:
     assert not {"thinking", "temperature", "top_p"} & request.keys()
     assert "tool_choice" not in build_turn(SETTINGS, [], last=False)
     client = anthropic.Anthropic(api_key="not-a-real-key")
-    parameters = inspect.signature(client.beta.messages.create).parameters
+    parameters = inspect.signature(client.beta.messages.stream).parameters
     assert set(request) <= set(parameters)
     assert request["fallbacks"] == "default"
 

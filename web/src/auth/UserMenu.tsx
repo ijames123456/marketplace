@@ -76,6 +76,9 @@ function SignedIn({ user }: Readonly<{ user: User }>) {
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
+      <Link to="/chat" className={link}>
+        {t.assistant}
+      </Link>
       <Link to="/cart" className={link}>
         {t.cart}
       </Link>
