@@ -14,11 +14,14 @@ from typing import Any
 
 import httpx2
 import pytest
-from fakes import P1_PAGE, FakeMessages, FakeStream, catalog, response
+from fakes import P1_PAGE, FakeMessages, FakeStream, FlakyMessages, catalog, response
 
 from marketplace_agent import server as chat_server
 from marketplace_agent.chat_events import DONE, ClientGone
 from marketplace_agent.config import Settings, load_agent_addr
+from marketplace_agent.openai_compat import LLMError
+from marketplace_agent.ratelimit import TokenBucketLimiter
+from marketplace_agent.retry import RetryPolicy
 from marketplace_agent.server import ChatDeps, ChatServer, make_sink
 from marketplace_agent.session import session_token
 
@@ -41,19 +44,23 @@ def logged_in(request: httpx2.Request) -> httpx2.Response:
 
 
 @contextmanager
-def running(messages: Any, me=logged_in) -> Iterator[tuple[ChatServer, list[httpx2.Request]]]:
+def running(
+    messages: Any, me=logged_in, **extra: Any
+) -> Iterator[tuple[ChatServer, list[httpx2.Request]]]:
     """Run a server on a free port for one test.
 
     Args:
         messages: the scripted model.
         me: answers GET /me.
+        **extra: more ChatDeps fields, such as limiter or retry.
 
     Yields:
         The server and the requests sent to /me.
     """
     auth_http, seen = catalog(me)
     tools_http, _ = catalog(lambda request: httpx2.Response(200, json=P1_PAGE))
-    server = ChatServer(("127.0.0.1", 0), ChatDeps(messages, tools_http, auth_http, SETTINGS))
+    deps = ChatDeps(messages, tools_http, auth_http, SETTINGS, **extra)
+    server = ChatServer(("127.0.0.1", 0), deps)
     threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     try:
         yield server, seen
@@ -470,3 +477,84 @@ def test_port_must_be_in_range(address: str) -> None:
 def test_default_address() -> None:
     """Empty means the loopback default."""
     assert load_agent_addr({}) == ("127.0.0.1", 8090)
+
+
+def slow_limiter(capacity: int) -> TokenBucketLimiter:
+    """Build a limiter that effectively never refills during a test.
+
+    Args:
+        capacity: the burst size.
+
+    Returns:
+        The limiter.
+    """
+    return TokenBucketLimiter(capacity, 1 / 3600, 100)
+
+
+def test_too_many_questions_get_429_with_retry_after() -> None:
+    """After the burst the shopper is refused and told when to come back; no model call."""
+    messages = FakeMessages(response("one"))
+    with running(messages, limiter=slow_limiter(1)) as (server, _):
+        assert events(send(server)[1])[-1] == DONE
+        status, _, headers = send(server)
+    assert status == 429
+    assert 3500 <= int(headers["Retry-After"]) <= 3600
+    assert len(messages.requests) == 1
+
+
+def test_a_busy_refusal_spends_no_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 503 happens before the token is taken, so the shopper may ask again.
+
+    Args:
+        monkeypatch: patches the slot count.
+    """
+    monkeypatch.setattr(chat_server, "MAX_CONCURRENT_CHATS", 1)
+    messages = HeldMessages()
+    with running(messages, user_is_token, limiter=slow_limiter(1)) as (server, _):
+        first = threading.Thread(target=send, args=(server, as_shopper("a")))
+        first.start()
+        assert messages.held.started.wait(10)
+        assert send(server, as_shopper("b"))[0] == 503
+        messages.held.release.set()
+        first.join(10)
+        assert server.active_users == set()
+        # "b" still has its token: the slot is free and the answer starts.
+        messages.held.release.set()
+        assert send(server, as_shopper("b"))[0] == 200
+
+
+def test_the_busy_429_has_no_retry_after() -> None:
+    """While a question streams, the answer is "one at a time", not a rate limit."""
+    messages = HeldMessages()
+    with running(messages, limiter=slow_limiter(5)) as (server, _):
+        first = threading.Thread(target=send, args=(server,))
+        first.start()
+        assert messages.held.started.wait(10)
+        status, _, headers = send(server)
+        messages.held.release.set()
+        first.join(10)
+    assert status == 429
+    assert "Retry-After" not in headers
+
+
+def test_a_transient_failure_is_retried_and_the_browser_is_pinged() -> None:
+    """One 503 from the model, then the answer; a ping goes out before the wait."""
+    waits: list[float] = []
+    failure = LLMError("x", 503)
+    messages = FlakyMessages([failure], FakeMessages(response("ok")))
+    with running(messages, retry=RetryPolicy(), retry_sleep=waits.append) as (server, _):
+        status, body, _ = send(server)
+    assert status == 200
+    assert events(body)[-1] == DONE
+    assert ": ping" in body
+    assert len(waits) == 1
+
+
+def test_a_permanent_failure_is_not_retried() -> None:
+    """A 401 from the model is reported at once, with a fixed code."""
+    waits: list[float] = []
+    messages = FlakyMessages([LLMError("x", 401)], FakeMessages(response("ok")))
+    with running(messages, retry=RetryPolicy(), retry_sleep=waits.append) as (server, _):
+        _, body, _ = send(server)
+    assert events(body)[-1] == {"type": "error", "code": "model_error"}
+    assert waits == []

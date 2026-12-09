@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { Link } from "react-router";
+import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { useMessages } from "../shared/preferences";
 import type { LoginState } from "../shared/routerState";
@@ -7,6 +8,7 @@ import { alertBox, button, input, link, Loading, LoadError, Notice, outlineButto
 import type { ChatState } from "./chatState";
 import { chatErrorMessage, toolNote } from "./chatText";
 import { useChat } from "./useChat";
+import { useCountdown } from "./useCountdown";
 
 /** The most the server accepts; the same number as MAX_INPUT_CHARS in agent/. */
 const maxQuestionChars = 500;
@@ -58,11 +60,14 @@ function ChatView() {
   const t = useMessages();
   const { state, send, stop, retry } = useChat();
   const streaming = state.status === "streaming";
+  // Seconds the server asked us to wait (429 + Retry-After); 0 when there is no wait.
+  const retryAfter = state.error instanceof ApiError ? state.error.retryAfter : null;
+  const waitSeconds = useCountdown(retryAfter, state.error);
 
   return (
     <div className="flex flex-col gap-4">
-      <QuestionForm streaming={streaming} onSend={send} onStop={stop} />
-      {state.status !== "idle" && <Reply state={state} onRetry={retry} />}
+      <QuestionForm streaming={streaming} waiting={waitSeconds > 0} onSend={send} onStop={stop} />
+      {state.status !== "idle" && <Reply state={state} waitSeconds={waitSeconds} onRetry={retry} />}
       <p className="text-stone-600 dark:text-stone-400">{t.chatHint}</p>
     </div>
   );
@@ -70,15 +75,17 @@ function ChatView() {
 
 interface FormProps {
   streaming: boolean;
+  /** The server asked us to wait before asking again. */
+  waiting: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
 }
 
 /**
- * @param props - whether an answer is coming, and the two callbacks
+ * @param props - whether an answer is coming, whether a rate-limit wait is on, and the two callbacks
  * @returns the textarea with the ask button, or the stop button while streaming
  */
-function QuestionForm({ streaming, onSend, onStop }: Readonly<FormProps>) {
+function QuestionForm({ streaming, waiting, onSend, onStop }: Readonly<FormProps>) {
   const t = useMessages();
   const [text, setText] = useState("");
 
@@ -106,7 +113,7 @@ function QuestionForm({ streaming, onSend, onStop }: Readonly<FormProps>) {
         className={input}
       />
       <div className="flex gap-3">
-        <button type="submit" disabled={streaming || text.trim() === ""} className={button}>
+        <button type="submit" disabled={streaming || waiting || text.trim() === ""} className={button}>
           {t.ask}
         </button>
         {streaming && (
@@ -121,10 +128,15 @@ function QuestionForm({ streaming, onSend, onStop }: Readonly<FormProps>) {
 
 /**
  * @param props.state - a state that is not idle
+ * @param props.waitSeconds - seconds left of a Retry-After wait; the retry button waits too
  * @param props.onRetry - sends the same question again
  * @returns the tool notes, the answer and, after a failure, the error with a retry button
  */
-function Reply({ state, onRetry }: Readonly<{ state: ChatState; onRetry: () => void }>) {
+function Reply({
+  state,
+  waitSeconds,
+  onRetry,
+}: Readonly<{ state: ChatState; waitSeconds: number; onRetry: () => void }>) {
   const t = useMessages();
   return (
     <div className={`${surface} flex flex-col gap-3 p-4`}>
@@ -138,8 +150,8 @@ function Reply({ state, onRetry }: Readonly<{ state: ChatState; onRetry: () => v
       {state.status === "stopped" && <p className="text-stone-600 dark:text-stone-400">{t.stopped}</p>}
       {state.status === "error" && (
         <div role="alert" className={`${alertBox} flex flex-wrap items-center justify-between gap-3`}>
-          <p>{chatErrorMessage(state.error, t)}</p>
-          <button type="button" onClick={onRetry} className={outlineButton}>
+          <p>{chatErrorMessage(state.error, t, waitSeconds)}</p>
+          <button type="button" onClick={onRetry} disabled={waitSeconds > 0} className={outlineButton}>
             {t.retry}
           </button>
         </div>

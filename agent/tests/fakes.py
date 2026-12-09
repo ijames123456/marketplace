@@ -150,6 +150,108 @@ class FakeMessages:
         return self.streams[-1]
 
 
+class FakeClock:
+    """Time that only moves when the test says so, so nothing really sleeps."""
+
+    def __init__(self) -> None:
+        """Start at zero."""
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def __call__(self) -> float:
+        """Read the time.
+
+        Returns:
+            Fake monotonic seconds.
+        """
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        """Wait without waiting.
+
+        Args:
+            seconds: how long; recorded, and added to the time.
+        """
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+class FlakyStream:
+    """A stream manager whose __enter__ fails while the test still has failures to give."""
+
+    def __init__(self, owner: "FlakyMessages", kwargs: dict[str, Any]) -> None:
+        """Remember the request.
+
+        Args:
+            owner: holds the failures and the real fake behind.
+            kwargs: Messages API parameters.
+        """
+        self.owner = owner
+        self.kwargs = kwargs
+        self.inner: FakeStream | None = None
+
+    def __enter__(self) -> FakeStream:
+        """Fail, or open the stream of the fake behind.
+
+        Returns:
+            The stream.
+        """
+        self.owner.enter_calls += 1
+        if self.owner.failures:
+            raise self.owner.failures.pop(0)
+        self.inner = self.owner.behind.stream(**self.kwargs)
+        return self.inner.__enter__()
+
+    def __exit__(self, *exc: object) -> None:
+        """Close the stream that was opened.
+
+        Args:
+            *exc: passed on.
+        """
+        if self.inner is not None:
+            self.inner.__exit__(*exc)
+
+
+class FlakyMessages:
+    """Raises the given errors on the first calls, then behaves like FakeMessages."""
+
+    def __init__(self, failures: list[Exception], behind: FakeMessages) -> None:
+        """Store the script.
+
+        Args:
+            failures: raised one per call, in order.
+            behind: answers once the failures are used up.
+        """
+        self.failures = list(failures)
+        self.behind = behind
+        self.enter_calls = 0
+
+    def create(self, **kwargs: Any) -> SimpleNamespace:
+        """Fail, or answer.
+
+        Args:
+            **kwargs: Messages API parameters.
+
+        Returns:
+            The next prepared reply.
+        """
+        self.enter_calls += 1
+        if self.failures:
+            raise self.failures.pop(0)
+        return self.behind.create(**kwargs)
+
+    def stream(self, **kwargs: Any) -> FlakyStream:
+        """Prepare a stream.
+
+        Args:
+            **kwargs: Messages API parameters.
+
+        Returns:
+            A manager that fails when entered, while failures remain.
+        """
+        return FlakyStream(self, kwargs)
+
+
 P1 = {
     "id": "p1",
     "name": "Wireless Headphones",

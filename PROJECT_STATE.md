@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 17 Streaming Chat
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 18 Retry, Rate Limit, Provider Adapter
 
 ## Current
 - Week: 4
 - Phase: LLM
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 เสร็จ; บทที่ 18 พร้อมเรียน (ยังไม่ push)
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -56,6 +56,9 @@
 | 2026-12-09 | ยกเลิก: เขียน socket ล้ม → `ClientGone` → `with messages.stream` ปิด connection; ไม่ตรวจตอน model คิดเงียบ ๆ | ไม่มี async | รออนุมัติ |
 | 2026-12-09 | `final_text` ใช้เฉพาะ block หลัง `fallback` สุดท้าย และหน้าเว็บล้างคำตอบเมื่อได้ `reset` หรือ `refused`; แสดงคำตอบเป็น plain text | text ของ model ที่ถอยไม่ใช่คำตอบ; คำตอบเป็น input ที่ไม่น่าเชื่อถือ | รออนุมัติ |
 | 2026-12-09 | หนึ่ง request = หนึ่งคำถาม ไม่มีความจำ; `agent/tests/manual_fake_server.py` เป็น server ปลอมสำหรับดูหน้าเว็บโดยไม่มี key; `scripts/dev.sh` ยังไม่เปิด agent | ขอบเขตบทเรียน | รออนุมัติ |
+| 2026-12-09 | retry เขียนเอง (`retry.py`) ใช้กับทุก provider; ปิด `max_retries` ของ SDK; retry เฉพาะ 408/409/429/5xx และ network error, เฉพาะตอน `stream().__enter__` (ก่อน byte แรก); backoff แบบ full jitter (base 1, cap 8), 3 ครั้ง, deadline 20 วินาที; `Retry-After` รับเฉพาะเลขวินาที เกิน 20 = เลิก | นโยบายเดียวทุก provider; กันเรียกซ้อน 3×3; ไม่ส่งข้อความซ้ำกลาง stream | รออนุมัติ |
+| 2026-12-09 | rate limit ต่อผู้ใช้แบบ token bucket (burst 5, เติม 1 ต่อนาที, จำ 10,000 คนแบบ LRU) ใน memory; 429 + `Retry-After`; ใช้โทเคนท้ายสุดหลังผ่านตรวจ slot; ตรวจใต้ lock เดียว | O(1) ต่อผู้ใช้; 503 ไม่เสียโทเคน; restart แล้วรีเซ็ต (ยอมรับบน loopback) | รออนุมัติ |
+| 2026-12-09 | `LLMError` เก็บ `status` และ `retry_after`; `error_code` ให้ `LLMError` เป็น `model_error` (เดิมเป็น `bad_answer` เพราะสืบทอด `ExtractionError`) | แก้บั๊กข้อความผิดตอน Gemini 429/503 | ทำแล้ว |
 
 ## Verified Versions
 | รายการ | เวอร์ชัน | ตรวจเมื่อ | แหล่ง |
@@ -121,6 +124,9 @@
 - [x] บทที่ 15 Structured Output (lessons/w4-15-structured-output.md): agent/ แปลงคำขอเป็น SearchPlan; CI job `agent` — ruff และ pytest 44 กรณีผ่านบนเครื่อง; **ไม่ได้เรียก Claude API จริง** (ไม่มี credential); CI รันผ่านบน GitHub Actions ใน PR #22
 - [x] บทที่ 16 Tool Calling (lessons/w4-16-tool-calling.md): ตัวกรองราคาใน API, tool loop ใน agent/ — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), ruff, pytest 79 ผ่าน 1 skip, `search_tool` กับ Go API จริง (memory store); **ไม่ได้เรียก Claude API จริง**; CI รันผ่านบน GitHub Actions ใน PR #23
 - [x] บทที่ 17 Streaming Chat (lessons/w4-17-streaming-chat.md): agent/ `server.py`, `session.py`, `chat_events.py`, `assistant.py` ใช้ `messages.stream`; web/ หน้า `/chat` — agent: ruff format/check, pytest 136 ผ่าน 1 skip; web: format:check, lint, tsc, vitest 110 กรณี, build ผ่านบนเครื่อง; Go API จริง (memory store) + `manual_fake_server.py` + Vite proxy ทดสอบด้วย `http.client`: เฟรมไหลทีละ ~0.15 วินาที, 401 ไม่มี cookie, 403 cross-site; แผนผ่าน review ของ Opus สองรอบ; **ไม่ได้เรียก Claude API จริง; ไม่ได้ดูหน้า `/chat` ในเบราว์เซอร์; ไม่ได้ทดสอบ screen reader; ไม่ได้แก้ api/ จึงไม่ได้รันชุดตรวจ Go; ยังไม่ได้ push (CI ยังไม่รัน)**; ยังไม่ได้ review โค้ด (รอหลังสร้าง PR หรือผู้เรียนสั่ง)
+
+- [x] บทที่ 18 Retry, Rate Limit, Provider Adapter (lessons/w4-18-retry-ratelimit-adapter.md): agent/ `retry.py`, `ratelimit.py`, `LLMError` มี status/retry_after, `providers.anthropic_client` (SDK retry ปิด), `Retry-After` ใน 429 ของ `/chat` — ruff format/check, pytest 269 ผ่าน 1 skip บนเครื่อง; **ไม่ได้เรียก API จริง; ยังไม่ได้ push; ยังไม่ได้ review โค้ด**
+- [x] Exercise บทที่ 18 (แสดงเวลารอจาก `Retry-After` ใน `/chat`) และ Knowledge Check — Claude ใส่ใน web/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); web: format:check, lint, vitest 125 กรณี, build ผ่านบนเครื่อง; **ไม่ได้ลองในเบราว์เซอร์**
 
 ## In Progress
 - [x] ลองหน้า `/chat` ในเบราว์เซอร์ + แก้สตริง `"null"` (9 ธ.ค. 2026, branch `worktree-chat-browser-check`): Edge headless (Playwright, ไม่ใช่เบราว์เซอร์แบบโต้ตอบของผู้เรียน) login ผ่านหน้าเว็บ → `/chat` กับ Go API (memory store) + agent (Gemini จริง) + Vite proxy; ถาม "หาหูฟังราคาไม่เกิน 2,000 บาท" และ "มีหูฟังอะไรบ้าง" ได้คำตอบถูก (2 และ 3 รายการ) ไม่มี alert; คำตอบแสดงเป็น plain text ตามออกแบบ (`**` เห็นตรง ๆ); ไม่ได้ลองปุ่ม Stop/ลองใหม่, 429, มือถือ, screen reader, Firefox/Safari; พิมพ์ argument จริง 4 คำถาม: `"null"` เกิด 2 ครั้ง (ภาษาไทยใช้ครบ 4 รอบ) — ผู้เรียนอนุมัติให้ผ่อนกฎ: `_to_satang` ใน `query.py` รับคำว่า `null` (ไม่สนตัวพิมพ์) เป็นไม่มีราคา, test ล้มก่อนแก้ 3 กรณีและผ่านหลังแก้, CONTEXT.md อัปเดต; ruff format/check และ pytest 219 ผ่าน 1 skip; ยังไม่ได้ review (รอหลังเปิด PR)
@@ -230,6 +236,7 @@
 | lessons/w4-15-structured-output.md | บทที่ 15 |
 | lessons/w4-16-tool-calling.md | บทที่ 16 |
 | lessons/w4-17-streaming-chat.md | บทที่ 17 |
+| lessons/w4-18-retry-ratelimit-adapter.md | บทที่ 18 |
 | agent/ | Python: SearchPlan, assistant ที่ค้นสินค้าผ่าน tool calling และ chat server (`server.py`, `session.py`, `chat_events.py`) |
 | web/src/chat/, web/src/api/chat.ts | หน้า `/chat`: อ่าน stream, state, ข้อความ error |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |

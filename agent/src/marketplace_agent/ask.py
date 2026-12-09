@@ -13,7 +13,7 @@ from marketplace_agent.catalog_api import make_http_client
 from marketplace_agent.cli import failure_message, setup_logging
 from marketplace_agent.config import load_api_url, load_settings
 from marketplace_agent.extract import ExtractionError
-from marketplace_agent.providers import make_client as make_default_client
+from marketplace_agent.providers import make_retrying_client as make_default_client
 
 HttpFactory = Callable[[str], httpx2.Client]
 
