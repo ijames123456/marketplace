@@ -94,7 +94,8 @@ go run ./cmd/api -mcp-addr 127.0.0.1:8081
 | `list_in_stock_products` (Exercise) | `limit`, `cursor` | เหมือนกัน |
 | `get_product` | `id` | สินค้า 1 ชิ้น |
 
-- ทุก tool มี `ReadOnlyHint: true`
+- ทุก tool มี `ReadOnlyHint: true` และ `OpenWorldHint: false` (ถ้าไม่ตั้ง spec ถือว่า "เปิด" คือติดต่อโลกภายนอกได้ แต่แคตตาล็อกของเราเป็นโลกปิด)
+- **panic ใน handler**: SDK รัน handler ใน goroutine ของตัวเอง นอก `recover` ต่อคำขอของ `net/http` panic ที่ไม่ถูกจับจะทำให้ **ทั้ง process ตาย รวมถึง REST** (ผู้ตรวจอ่านซอร์ส SDK v1.9.1 ไม่พบ `recover()`) `recoverTool` จึงจับ, log, และตอบข้อความคงที่ (`TestPanicInAToolIsRecovered`)
 - **ไม่ส่ง `description`** ของสินค้า: เป็นข้อความที่ผู้ขายเขียนเอง จึงเป็นที่ซ่อนคำสั่งให้ model ได้ (prompt injection; ตัดสินใจเหมือนบทที่ 16)
 - ราคาเป็นสตางค์ (`*_satang`) เท่านั้น ไม่รับบาท: แปลงสกุลเงินเป็นหน้าที่ของ host/model ไม่ใช่ของ server
 - `0` ของราคา = ไม่มีขอบเขต เพราะ `catalog.Service` ตีความอย่างนั้นอยู่แล้ว (adapter ไม่เพิ่มกฎ)
@@ -113,7 +114,7 @@ adapter **ไม่ก๊อปกฎ** จากชั้น 3 (`TestBadInputIs
 |---|---|---|
 | รูป | ผลลัพธ์ปกติที่มี `isError: true` + ข้อความ | JSON-RPC `error` |
 | model เห็นไหม | **เห็น** และแก้คำขอเองได้ | ไม่เห็น (host จัดการ) |
-| ใช้กับ | input ผิดกฎ, ไม่พบสินค้า, ล้มภายใน | JSON พัง, method ไม่มี, schema ไม่ผ่าน |
+| ใช้กับ | input ผิดกฎ, **ไม่ผ่าน schema** (SDK ตอบ `isError` พร้อมข้อความ `validating "arguments": …`), ไม่พบสินค้า, ล้มภายใน | JSON พัง, method ไม่มี |
 
 ตัวอย่างจริงของ `limit=500`:
 
@@ -127,10 +128,11 @@ adapter **ไม่ก๊อปกฎ** จากชั้น 3 (`TestBadInputIs
 
 ยังไม่มี Agent Token (รอบทถัดไป) จึงใช้ชั้นป้องกันเท่าที่มี:
 
+- **เปิดพอร์ตก่อนเริ่มรับงาน** (`listenAll`): ถ้าพอร์ต MCP ถูกใช้อยู่ ล้มตั้งแต่ต้นโดยไม่มี REST ที่เริ่มรับคำขอไปแล้ว และตอนปิดใช้ `shutdownAll` ปิดทุก server พร้อมกัน ตัวใดตัวหนึ่งค้างไม่ทำให้อีกตัวไม่ถูกปิด
 - **loopback เท่านั้น**: `requireLoopback` ปฏิเสธ `0.0.0.0`, `:8081`, IP จริง และชื่อโดเมน (ไม่ resolve เพราะคำตอบ DNS เปลี่ยนได้) `TestRequireLoopback` 10 กรณี
 - **DNS rebinding**: เว็บร้ายทำให้โดเมนของตัวเองชี้ไป 127.0.0.1 แล้วใช้เบราว์เซอร์ของเหยื่ออ่าน server ในเครื่อง SDK ปฏิเสธ `Host` ที่ไม่ใช่ localhost เมื่อคำขอมาทาง loopback (ได้ 403 จริง)
 - **cross-site**: `http.CrossOriginProtection` ห่อ handler
-- **ขนาด body** ≤ 64 KiB (413), timeout ต่อคำขอ 5 วินาที, timeout ของ `http.Server` เหมือน REST
+- **ขนาด body** ≤ 64 KiB (413), timeout ต่อ tool call 5 วินาที (`tools/list` ไม่มีเพดานนี้), timeout ของ `http.Server` เหมือน REST
 - **`ReadOnlyHint` ไม่ใช่สิทธิ์**: เป็นแค่คำใบ้ให้ client; spec เองเตือนว่าอย่าเชื่อ annotation จาก server ที่ไม่น่าไว้ใจ ความปลอดภัยจริงมาจากข้อเท็จจริงว่าโค้ดเรียกแต่เมธอดอ่านของ Service
 
 > `httptest.NewRecorder` ไม่มี "ที่อยู่ฝั่ง server" ที่ SDK ใช้ตัดสิน localhost protection test Host แปลกจึงต้องใช้ `httptest.NewServer` จริง (`postToRealServer`) ตอนแรก test นี้ล้ม เพราะ recorder ผ่านโดยไม่ถูกตรวจ
@@ -138,7 +140,7 @@ adapter **ไม่ก๊อปกฎ** จากชั้น 3 (`TestBadInputIs
 ## 11. ทดสอบ
 
 - **in-memory transport** (`mcp.NewInMemoryTransports`): ต่อ client กับ server ใน process เดียว ไม่ต้องมีพอร์ต
-- กรณี: tool มีครบสามตัวและเป็น read-only (ล็อกพื้นผิวทั้งหมดไว้ — เพิ่ม tool ต้องแก้ test โดยรู้ตัว), เดินหน้าด้วย cursor, ตัวกรอง, ไม่รั่ว description, input ผิด 5 แบบ, ชนิดผิดโดน schema, not found, ข้อผิดพลาดภายใน, POST ได้โดยไม่ต้อง `initialize`, GET/DELETE 405, Host แปลก 403, cross-site 403, body เกิน 413
+- กรณี: tool มีครบสามตัวและเป็น read-only (ล็อกพื้นผิวทั้งหมดไว้ — เพิ่ม tool ต้องแก้ test โดยรู้ตัว), เดินหน้าด้วย cursor, ตัวกรอง, ไม่รั่ว description, input ผิด 5 แบบ, ชนิดผิดโดน schema (เป็น tool error และไม่ถึงฐานข้อมูล), not found, ข้อผิดพลาดภายใน (ข้อความคงที่ + log), panic ถูกจับ, POST ได้โดยไม่ต้อง `initialize`, GET/DELETE 405, Host แปลก 403, cross-site 403, body เกิน 413
 
 ## 12. Common Mistakes
 
@@ -193,7 +195,7 @@ func (t *tools) listInStock(ctx context.Context, req *mcp.CallToolRequest, in in
 
 1. กฎ (ความยาว query, ช่วงราคา, ขนาดหน้า) อยู่ใน Service ถ้าข้ามไปเรียก Repository คน/agent จะถูกตัดสินด้วยกฎคนละชุด และต้องแก้หลายที่
 2. คำขอที่สองอาจไปถึงเครื่องที่ไม่รู้จัก session id ที่เครื่องแรกออกให้ → error; โหมด stateless ทำให้เครื่องไหนตอบก็ได้
-3. `limit=500` = tool error (`isError`) เพราะ model อ่านแล้วแก้เป็นค่าที่ถูกได้ ส่วน panic คือบั๊กของเรา: ต้องไม่รั่วรายละเอียด ตอบข้อความคงที่ (และ SDK/HTTP middleware ต้องกันไม่ให้ process ล้ม)
+3. `limit=500` = tool error (`isError`) เพราะ model อ่านแล้วแก้เป็นค่าที่ถูกได้ ส่วน panic คือบั๊กของเรา: ต้องไม่รั่วรายละเอียด ตอบข้อความคงที่ และ **ต้องจับเอง** (`recoverTool`) เพราะ SDK ไม่จับ และ handler ไม่ได้รันใต้ `recover` ของ `net/http` ถ้าไม่จับ process ล้มทั้งตัว
 4. เป็น hint ที่ client เลือกเชื่อหรือไม่ก็ได้ และ server ไม่ได้บังคับอะไรด้วยมัน สิทธิ์ต้องมาจากการตรวจ token/scope (บทถัดไป) และจากการที่โค้ดเรียกแต่เมธอดอ่าน
 5. ไม่มี login ใครที่เข้าถึงพอร์ตได้ก็อ่านได้ และเบราว์เซอร์ของผู้ใช้ถูกหลอกให้ยิงมาที่ localhost ได้ (DNS rebinding) การ bind loopback ตัดเครื่องอื่นออก
 6. ไม่ REST ไม่เปลี่ยนพฤติกรรม cursor แค่ย้ายแพ็กเกจ และ MCP ไม่ได้อยู่ใน OpenAPI

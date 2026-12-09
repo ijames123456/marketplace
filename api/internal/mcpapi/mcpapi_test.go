@@ -113,6 +113,10 @@ func TestListToolsAreReadOnly(t *testing.T) {
 		names = append(names, tool.Name)
 		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 			t.Errorf("%s is not marked read-only", tool.Name)
+			continue
+		}
+		if open := tool.Annotations.OpenWorldHint; open == nil || *open {
+			t.Errorf("%s must say OpenWorldHint=false (the catalog is a closed domain)", tool.Name)
 		}
 	}
 	slices.Sort(names) // the order of tools is not part of the contract
@@ -238,14 +242,20 @@ func TestBadInputIsAToolErrorAndMakesNoQuery(t *testing.T) {
 }
 
 // TestWrongTypeIsRejectedBySchema checks the SDK's own validation: a string
-// where an integer belongs never reaches our handler.
+// where an integer belongs never reaches our handler, and the model gets a
+// tool error it can read (not a protocol error it never sees).
 func TestWrongTypeIsRejectedBySchema(t *testing.T) {
-	cs := connect(t, seededService(), discardLogger())
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "search_products", Arguments: map[string]any{"limit": "ten"},
-	})
-	if err == nil && !res.IsError {
-		t.Error("limit \"ten\" was accepted")
+	repo := &countingRepo{Repository: catalog.NewMemoryRepository()}
+	cs := connect(t, catalog.NewService(repo), discardLogger())
+	res := call(t, cs, "search_products", map[string]any{"limit": "ten"}) // call fails on a protocol error
+	if !res.IsError {
+		t.Fatal("limit \"ten\" was accepted")
+	}
+	if text := textOf(t, res); !strings.Contains(text, "validating") {
+		t.Errorf("text = %q, want the SDK's schema message", text)
+	}
+	if repo.searches != 0 {
+		t.Errorf("repository searched %d times, want 0", repo.searches)
 	}
 }
 
@@ -288,9 +298,50 @@ func (brokenRepo) Get(context.Context, string) (catalog.Product, error) {
 // TestInternalErrorsAreFixedTextAndLogged checks that an unexpected failure
 // shows the client a fixed sentence and puts the real error in the log.
 func TestInternalErrorsAreFixedTextAndLogged(t *testing.T) {
+	for name, args := range map[string]map[string]any{
+		"search_products":        {},
+		"list_in_stock_products": {},
+		"get_product":            {"id": "p1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer // one buffer per tool, so a log line cannot come from another tool
+			logger := slog.New(slog.NewTextHandler(&logs, nil))
+			cs := connect(t, catalog.NewService(brokenRepo{catalog.NewMemoryRepository()}), logger)
+
+			res := call(t, cs, name, args)
+			if !res.IsError {
+				t.Fatal("IsError = false")
+			}
+			if text := textOf(t, res); text != "internal error: try again later" {
+				t.Errorf("text = %q, want the fixed sentence", text)
+			}
+			if !strings.Contains(logs.String(), "relation") {
+				t.Errorf("real error not logged: %s", logs.String())
+			}
+		})
+	}
+}
+
+// panicRepo panics on every read, like a bug in storage code would.
+type panicRepo struct{ catalog.Repository }
+
+// Search panics with a message that names internals. The arguments are ignored.
+func (panicRepo) Search(context.Context, catalog.SearchParams) ([]catalog.Product, error) {
+	panic("secret internal state")
+}
+
+// Get panics with a message that names internals. The arguments are ignored.
+func (panicRepo) Get(context.Context, string) (catalog.Product, error) {
+	panic("secret internal state")
+}
+
+// TestPanicInAToolIsRecovered checks that a panic does not end the process
+// (the SDK runs handlers outside net/http's recover), that the client sees the
+// fixed sentence, and that the panic is logged. The same session keeps working.
+func TestPanicInAToolIsRecovered(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
-	cs := connect(t, catalog.NewService(brokenRepo{catalog.NewMemoryRepository()}), logger)
+	cs := connect(t, catalog.NewService(panicRepo{catalog.NewMemoryRepository()}), logger)
 
 	for name, args := range map[string]map[string]any{
 		"search_products": {},
@@ -300,13 +351,12 @@ func TestInternalErrorsAreFixedTextAndLogged(t *testing.T) {
 		if !res.IsError {
 			t.Fatalf("%s: IsError = false", name)
 		}
-		text := textOf(t, res)
-		if strings.Contains(text, "relation") || strings.Contains(text, "db.go") {
-			t.Errorf("%s leaks internals: %s", name, text)
+		if text := textOf(t, res); text != "internal error: try again later" {
+			t.Errorf("%s: text = %q, want the fixed sentence", name, text)
 		}
 	}
-	if !strings.Contains(logs.String(), "relation") {
-		t.Errorf("real error not logged: %s", logs.String())
+	if !strings.Contains(logs.String(), "secret internal state") {
+		t.Errorf("panic not logged: %s", logs.String())
 	}
 }
 
