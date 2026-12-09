@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan, and answers questions by calling read-only catalog tools; it has not been run against the real Claude API. Checkout, MCP, multi-step agents and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan, and answers questions by calling read-only catalog tools; it has not been run against the real Claude API. A read-only MCP server (catalog tools, loopback only, no login) can run next to the REST API. Checkout, cart tools, multi-step agents and payment are not built yet.
 
 > ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -122,6 +122,17 @@ uv run python -m marketplace_agent.ask "หาหูฟังไม่เกิ�
 `python -m marketplace_agent.server` streams answers as Server-Sent Events from `POST /chat`, for the web page. It listens only on loopback (`AGENT_ADDR`, default `127.0.0.1:8090`), needs a logged-in session (checked with the Go API's `GET /me`), and spends money on every question. The Vite dev server proxies `/agent` to it (`AGENT_URL` overrides the target). `scripts/dev.sh` does not start it.
 
 Without a key, try the page with a scripted model: start the Go API, run `uv run python tests/manual_fake_server.py` in `agent/`, then `npm run dev` in `web/`. The tool calls and the login check are real; only the model is fake.
+
+## MCP server (read-only)
+
+`go run ./cmd/api -mcp-addr 127.0.0.1:8081` (in `api/`) also serves MCP at `http://127.0.0.1:8081/mcp` (Streamable HTTP, stateless, spec 2026-07-28, Go SDK v1.9.1). Tools: `search_products`, `list_in_stock_products`, `get_product`. They call the same `catalog.Service` as REST. There is no login yet, so only a loopback address is accepted. Try it:
+
+```bash
+curl -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' http://127.0.0.1:8081/mcp
+```
+
+It has not been tried with MCP Inspector or a real host.
 
 ## API
 

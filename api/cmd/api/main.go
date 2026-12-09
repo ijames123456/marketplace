@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,6 +19,7 @@ import (
 	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/httpapi"
+	"github.com/ijames123456/marketplace/api/internal/mcpapi"
 	"github.com/ijames123456/marketplace/api/internal/postgres"
 )
 
@@ -40,6 +42,7 @@ func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
 	store := flag.String("store", "memory", `where data lives: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
 	docs := flag.Bool("docs", false, "serve Swagger UI at /docs (development only)")
+	mcpAddr := flag.String("mcp-addr", "", `serve read-only MCP tools at /mcp on this loopback address, for example "127.0.0.1:8081" (empty = off)`)
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -85,11 +88,22 @@ func run() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	serveErr := make(chan error, 1)
-	go func() {
-		logger.Info("listening", "addr", srv.Addr)
-		serveErr <- srv.ListenAndServe()
-	}()
+	servers := []*http.Server{srv}
+	if *mcpAddr != "" {
+		mcpSrv, err := newMCPServer(*mcpAddr, svc, logger)
+		if err != nil {
+			return err
+		}
+		servers = append(servers, mcpSrv)
+	}
+
+	serveErr := make(chan error, len(servers))
+	for _, s := range servers {
+		go func() {
+			logger.Info("listening", "addr", s.Addr)
+			serveErr <- s.ListenAndServe()
+		}()
+	}
 
 	select {
 	case err := <-serveErr:
@@ -103,11 +117,52 @@ func run() error {
 	// Stop accepting new connections, let in-flight requests finish (max 10s).
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("graceful shutdown: %w", err)
+	for _, s := range servers {
+		if err := s.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("graceful shutdown: %w", err)
+		}
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+// newMCPServer builds the HTTP server for the MCP adapter. addr must be a
+// loopback host:port (see requireLoopback); svc is the same catalog Service
+// the REST API uses, so both adapters apply the same rules to the same data.
+// It returns the server (not started) or an error for a non-loopback addr.
+func newMCPServer(addr string, svc *catalog.Service, logger *slog.Logger) (*http.Server, error) {
+	if err := requireLoopback(addr); err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", mcpapi.NewHandler(svc, logger))
+	return &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}, nil
+}
+
+// requireLoopback accepts addr (host:port) only when its host is a loopback IP
+// address or "localhost". MCP has no login yet, so anyone who can reach the
+// port can read the catalog; binding to 127.0.0.1 keeps it to this machine.
+// A name other than "localhost" is refused rather than resolved, because a
+// DNS answer can change. It returns nil, or an error that explains the rule.
+func requireLoopback(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("-mcp-addr %q: %w", addr, err)
+	}
+	if host == "localhost" {
+		return nil
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return nil
+	}
+	return fmt.Errorf("-mcp-addr %q: MCP has no authentication yet, so it only listens on loopback (127.0.0.1, [::1] or localhost)", addr)
 }
 
 // stores holds the repositories of one storage backend.

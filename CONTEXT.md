@@ -31,6 +31,8 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **Tool** | A read-only action the model may ask for; code checks and runs it (`agent/`) |
 | **Tool call / Tool result** | The model's request / what code sends back, possibly an error |
 | **Chat stream / Chat event** | One answer sent as Server-Sent Events / one frame of it: `text`, `reset`, `tool`, `done` or `error` (`agent/`) |
+| **MCP server / MCP tool** | The adapter that lets an MCP host call the catalog; one tool is one read-only action (`mcpapi/`) |
+| **Stateless (MCP)** | Every MCP request stands alone; the server keeps no session |
 
 Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
 
@@ -54,6 +56,8 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - Model output is untrusted input. Never log the user's text or the model's answer.
 - The chat endpoint needs a logged-in user (checked through `GET /me`), listens on loopback only, and answers one question per request with no memory. A stream ends with exactly one `done` or `error` event; an error event carries a fixed code, never exception text. The page shows the answer as plain text.
 
+- MCP (`-mcp-addr`) listens on loopback only and has read-only tools (`search_products`, `list_in_stock_products`, `get_product`) until agent tokens exist. A bad call is a tool error with a field message; any other failure shows a fixed sentence and is logged. Tool results carry no product description.
+
 ## Layer boundaries
 
 | Package (under `api/`) | Owns | Must not |
@@ -64,6 +68,8 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 | `internal/httpapi` | Routing and middleware | Hold business rules |
 | `internal/httpapi/products`, `internal/httpapi/accounts`, `internal/httpapi/carts` | HTTP ↔ Service translation, one package per domain | Hold business rules or import each other |
 | `internal/httpapi/httpx` | Shared Problem, decoding, responses, error → status | Hold business rules or import the handler packages |
+| `internal/mcpapi` | MCP tools ↔ Service translation, like `httpapi` | Hold business rules; import `httpapi`, `postgres` or a Repository |
+| `internal/cursor` | The opaque pagination cursor shared by REST and MCP | Know about HTTP, MCP or the database |
 | `internal/postgres` | SQL, and mapping driver errors to domain errors | Expose pgx types to Service or handlers |
 | `cmd/api` | Wiring, timeouts, graceful shutdown | |
 | `agent/` (repository root) | Text to search plan, the tool loop, the LLM calls | Touch the database; reach the system except through the public HTTP API |
@@ -72,7 +78,7 @@ A new adapter (such as MCP) calls the Service, never the Repository or the datab
 
 ## Planned direction (not built)
 - Agents use a scoped token (awaiting approval). Humans already use a session cookie.
-- The MCP server is written in Go (awaiting approval).
+- The MCP server is written in Go (approved 2026-12-09); cart tools and agent-token checks come next.
 - Payment uses a sandbox only; never real money.
 - The LLM provider is Anthropic (chosen 2026-12-09). Ollama and Gemini (free tier) can stand in during development with `AGENT_PROVIDER`; they are untested against the real services.
 
