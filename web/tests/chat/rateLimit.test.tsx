@@ -49,6 +49,10 @@ test("a rate limit shows the wait, counts down, and holds the buttons", async ()
   expect(isDisabled("ถาม")).toBe(true);
   expect(isDisabled("ลองใหม่")).toBe(true);
 
+  // The "3" above is drawn before the countdown's effect has started its interval: React runs
+  // useEffect after the paint. On a slow machine the test used to move the clock first, so the
+  // interval began after the move, never ticked, and the text stayed "3". Let the effect run.
+  await act(async () => {});
   await act(async () => {
     vi.advanceTimersByTime(1000);
   });
