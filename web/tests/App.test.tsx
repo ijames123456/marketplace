@@ -34,7 +34,7 @@ test("a new search replaces the results and sends q", async () => {
   await screen.findByText("Found");
 
   expect(screen.queryByText("Everything")).toBeNull();
-  const lastUrl = new URL(mock.mock.lastCall![0], "http://x");
+  const lastUrl = new URL(mock.mock.lastCall![0], "https://x");
   expect(lastUrl.searchParams.get("q")).toBe("หูฟัง &");
 });
 
@@ -58,7 +58,7 @@ test("typing searches without pressing the button, once", async () => {
   for (const value of ["u", "us", "usb"]) fireEvent.change(input, { target: { value } });
   await screen.findByText("usb");
 
-  const sent = mock.mock.calls.map((c) => new URL(c[0], "http://x").searchParams.get("q")).filter(Boolean);
+  const sent = mock.mock.calls.map((c) => new URL(c[0], "https://x").searchParams.get("q")).filter(Boolean);
   expect(new Set(sent)).toEqual(new Set(["usb"]));
 });
 
@@ -108,7 +108,7 @@ test("the search comes from the URL", async () => {
   await screen.findByText("ไม่พบสินค้า");
 
   expect(screen.getByLabelText<HTMLInputElement>("ค้นหาสินค้า").value).toBe("usb");
-  const sent = new URL(mock.mock.lastCall![0], "http://x").searchParams;
+  const sent = new URL(mock.mock.lastCall![0], "https://x").searchParams;
   expect([sent.get("q"), sent.get("in_stock")]).toEqual(["usb", "true"]);
 });
 
@@ -120,9 +120,9 @@ test("a checkbox ticked while the debounce is waiting stays ticked", async () =>
   fireEvent.change(screen.getByLabelText("ค้นหาสินค้า"), { target: { value: "usb" } });
   fireEvent.click(screen.getByRole("checkbox")); // before the 300 ms pause ends
 
-  await vi.waitFor(() => expect(new URL(mock.mock.lastCall![0], "http://x").searchParams.get("q")).toBe("usb"));
+  await vi.waitFor(() => expect(new URL(mock.mock.lastCall![0], "https://x").searchParams.get("q")).toBe("usb"));
   expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
-  expect(new URL(mock.mock.lastCall![0], "http://x").searchParams.get("in_stock")).toBe("true");
+  expect(new URL(mock.mock.lastCall![0], "https://x").searchParams.get("in_stock")).toBe("true");
 });
 
 test("the header link clears the search, in the box too", async () => {
