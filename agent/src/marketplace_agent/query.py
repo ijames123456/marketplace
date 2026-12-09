@@ -173,6 +173,24 @@ def _minimum_to_satang(low: str | None) -> int | None:
     return _to_satang(low)
 
 
+def _maximum_to_satang(high: str | None) -> int | None:
+    """Convert an optional upper bound.
+
+    Args:
+        high: baht as text, or None.
+
+    Returns:
+        Satang, or None when there is no upper bound.
+
+    Raises:
+        PlanError: the amount is not valid. A zero gets its own message so the model
+            learns to send null for "no limit".
+    """
+    if high is not None and is_zero_amount(high):
+        raise PlanError("maximum price must be above zero")
+    return _to_satang(high)
+
+
 def price_bounds(low: str | None, high: str | None) -> tuple[int | None, int | None]:
     """Convert and check a baht price range.
 
@@ -186,7 +204,7 @@ def price_bounds(low: str | None, high: str | None) -> tuple[int | None, int | N
     Raises:
         PlanError: an amount is invalid, impossible, or the range is empty.
     """
-    minimum, maximum = _minimum_to_satang(low), _to_satang(high)
+    minimum, maximum = _minimum_to_satang(low), _maximum_to_satang(high)
     if minimum is not None and minimum > MAX_PRICE_SATANG:
         raise PlanError("minimum price above any product")
     if maximum is not None and maximum > MAX_PRICE_SATANG:
