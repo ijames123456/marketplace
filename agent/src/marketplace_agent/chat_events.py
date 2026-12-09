@@ -13,6 +13,7 @@ from marketplace_agent.extract import (
     RefusedError,
     TruncatedError,
 )
+from marketplace_agent.openai_compat import LLMError
 from marketplace_agent.tools import TOOLS
 
 Event = dict[str, Any]
@@ -29,6 +30,8 @@ _ERROR_CODES: tuple[tuple[type[Exception], str], ...] = (
     (RefusedError, "refused"),
     (TruncatedError, "truncated"),
     (LoopLimitError, "loop_limit"),
+    # Before ExtractionError, which it extends: a 429 is not a bad answer.
+    (LLMError, "model_error"),
     (ExtractionError, "bad_answer"),
     (anthropic.AnthropicError, "model_error"),
     # The SDK does not wrap network errors that happen while a stream is being read.

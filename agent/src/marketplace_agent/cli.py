@@ -13,7 +13,7 @@ import anthropic
 from marketplace_agent.config import load_settings
 from marketplace_agent.extract import ExtractionError, extract_plan
 from marketplace_agent.openai_compat import LLMError
-from marketplace_agent.providers import make_client as make_default_client
+from marketplace_agent.providers import make_retrying_client as make_default_client
 from marketplace_agent.query import SearchPlan, to_query_params
 
 

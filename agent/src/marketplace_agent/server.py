@@ -7,9 +7,11 @@ It is not hardened for the internet, which is one reason it binds loopback only.
 
 import json
 import logging
+import math
 import os
 import sys
 import threading
+import time
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,7 +20,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import IO, Any
 from urllib.parse import urlsplit
 
-import anthropic
 import httpx2
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -26,6 +27,7 @@ from marketplace_agent.assistant import answer
 from marketplace_agent.catalog_api import make_http_client
 from marketplace_agent.chat_events import (
     DONE,
+    PING,
     ClientGone,
     Event,
     EventSink,
@@ -38,9 +40,9 @@ from marketplace_agent.config import (
     LOOPBACK_HOSTS,
     MAX_BODY_BYTES,
     MAX_CONCURRENT_CHATS,
-    MODEL_CONNECT_TIMEOUT,
-    MODEL_MAX_RETRIES,
-    MODEL_TIMEOUT,
+    RATE_BURST,
+    RATE_MAX_USERS,
+    RATE_PER_SECOND,
     Settings,
     load_agent_addr,
     load_api_url,
@@ -48,6 +50,8 @@ from marketplace_agent.config import (
 )
 from marketplace_agent.extract import MessagesAPI, check_input
 from marketplace_agent.providers import make_client
+from marketplace_agent.ratelimit import TokenBucketLimiter
+from marketplace_agent.retry import RetryingMessages, RetryPolicy
 from marketplace_agent.session import SessionCheckError, check_session, session_token
 
 logger = logging.getLogger(__name__)
@@ -62,12 +66,18 @@ class ChatDeps:
         tools_http: the API client of the tools.
         auth_http: the API client of the session check, kept apart from tools_http.
         settings: how to call the model.
+        retry: how to retry a failed model call; None means no retry (tests).
+        limiter: the per-shopper rate limit; None means no limit (tests).
+        retry_sleep: waits between tries; tests pass one that does not sleep.
     """
 
     messages: MessagesAPI
     tools_http: httpx2.Client
     auth_http: httpx2.Client
     settings: Settings
+    retry: RetryPolicy | None = None
+    limiter: TokenBucketLimiter | None = None
+    retry_sleep: Callable[[float], None] = time.sleep
 
 
 class ChatRequest(BaseModel):
@@ -81,16 +91,19 @@ class ChatRequest(BaseModel):
 class Rejection(Exception):
     """A request refused before any billed call."""
 
-    def __init__(self, status: int, detail: str) -> None:
+    def __init__(self, status: int, detail: str, retry_after: float | None = None) -> None:
         """Describe the refusal.
 
         Args:
             status: the HTTP status.
             detail: fixed text for the client.
+            retry_after: seconds until asking again may work, sent as Retry-After.
         """
         super().__init__(detail)
         self.status = status
         self.detail = detail
+        # Whole seconds, rounded up: the header has no fractions, and early is wrong again.
+        self.retry_after = None if retry_after is None else max(1, math.ceil(retry_after))
 
 
 def host_name(netloc: str) -> str | None:
@@ -275,6 +288,48 @@ def report_failure(error: Exception, emit: EventSink) -> str:
     return code
 
 
+def ping_notice(emit: EventSink) -> Callable[[float], None]:
+    """Build the function that runs before a retry waits.
+
+    Args:
+        emit: the response sink.
+
+    Returns:
+        A function that writes a ping. It raises ClientGone when the browser has left,
+        so a retry is not paid for in vain.
+    """
+
+    def notify(delay: float) -> None:
+        """Write one ping.
+
+        Args:
+            delay: seconds of the coming wait; not sent.
+
+        Raises:
+            ClientGone: the browser closed the connection.
+        """
+        emit(PING)
+
+    return notify
+
+
+def with_retry(deps: ChatDeps, emit: EventSink) -> MessagesAPI:
+    """Give one request its own retrying client.
+
+    Args:
+        deps: holds the model client and the policy.
+        emit: the response sink.
+
+    Returns:
+        The model client, wrapped when a policy is set.
+    """
+    if deps.retry is None:
+        return deps.messages
+    return RetryingMessages(
+        deps.messages, deps.retry, sleep=deps.retry_sleep, on_retry=ping_notice(emit)
+    )
+
+
 def stream_chat(deps: ChatDeps, text: str, emit: EventSink) -> str:
     """Answer one question into the sink, ending with "done" or "error".
 
@@ -287,7 +342,7 @@ def stream_chat(deps: ChatDeps, text: str, emit: EventSink) -> str:
         The outcome for the log.
     """
     try:
-        answer(deps.messages, deps.tools_http, deps.settings, text, emit)
+        answer(with_retry(deps, emit), deps.tools_http, deps.settings, text, emit)
         emit(DONE)
     except ClientGone:
         return "client_gone"
@@ -326,14 +381,22 @@ class ChatServer(ThreadingHTTPServer):
             user_id: from the session check.
 
         Raises:
-            Rejection: 429 when this shopper is already being answered, 503 when
-                every slot is taken.
+            Rejection: 429 when this shopper is already being answered, 429 with
+                Retry-After when they asked too often, 503 when every slot is taken.
         """
+        # One lock for all checks, always taken before the limiter's own lock. A refused
+        # request (503) spends no token, because the token is taken last.
         with self.lock:
             if user_id in self.active_users:
                 raise Rejection(429, "one question at a time")
+            limiter = self.deps.limiter
+            wait = limiter.wait_time(user_id) if limiter else 0.0
+            if wait > 0:
+                raise Rejection(429, "too many questions, wait a little", wait)
             if not self.slots.acquire(blocking=False):
                 raise Rejection(503, "the assistant is busy")
+            if limiter:
+                limiter.take(user_id)
             self.active_users.add(user_id)
 
     def release(self, user_id: str) -> None:
@@ -363,7 +426,7 @@ class ChatHandler(BaseHTTPRequestHandler):
             text, user_id = self.admit()
             self.server.claim(user_id)
         except Rejection as rejection:
-            self.send_problem(rejection.status, rejection.detail)
+            self.send_problem(rejection.status, rejection.detail, rejection.retry_after)
             return
         except ClientGone:
             logger.info("chat outcome=client_gone")
@@ -425,12 +488,13 @@ class ChatHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
 
-    def send_problem(self, status: int, detail: str) -> None:
+    def send_problem(self, status: int, detail: str, retry_after: int | None = None) -> None:
         """Answer with the same Problem format as the Go API.
 
         Args:
             status: the HTTP status.
             detail: fixed text.
+            retry_after: whole seconds for the Retry-After header, if the client can retry.
         """
         title = self.responses[status][0]
         body = json.dumps({"title": title, "status": status, "detail": detail}).encode()
@@ -438,6 +502,8 @@ class ChatHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/problem+json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        if retry_after is not None:
+            self.send_header("Retry-After", str(retry_after))
         self.end_headers()
         self.wfile.write(body)
 
@@ -460,29 +526,15 @@ class ChatHandler(BaseHTTPRequestHandler):
         """
 
 
-def make_anthropic_client() -> anthropic.Anthropic:
-    """Build the model client with the retry and timeout choices spelled out.
-
-    Returns:
-        The client. The SDK reads the key from the environment.
-    """
-    return anthropic.Anthropic(
-        max_retries=MODEL_MAX_RETRIES,
-        timeout=httpx2.Timeout(MODEL_TIMEOUT, connect=MODEL_CONNECT_TIMEOUT),
-    )
-
-
 def make_model_client() -> Any:
     """Build the client for AGENT_PROVIDER.
 
     Returns:
-        The Anthropic client with the choices above, or the adapter of a free provider.
+        The client, without retries: the server wraps each request itself.
 
     Raises:
         ValueError: the provider is unknown or its credentials are missing.
     """
-    if (os.environ.get("AGENT_PROVIDER") or "anthropic") == "anthropic":
-        return make_anthropic_client()
     return make_client(os.environ)
 
 
@@ -519,7 +571,15 @@ def main(make_model: Callable[[], Any] = make_model_client) -> int:
         print(error, file=sys.stderr)
         return 1
     with make_http_client(api_url) as tools_http, make_http_client(api_url) as auth_http:
-        deps = ChatDeps(model.beta.messages, tools_http, auth_http, settings)
+        limiter = TokenBucketLimiter(RATE_BURST, RATE_PER_SECOND, RATE_MAX_USERS)
+        deps = ChatDeps(
+            model.beta.messages,
+            tools_http,
+            auth_http,
+            settings,
+            retry=RetryPolicy(),
+            limiter=limiter,
+        )
         server = ChatServer(address, deps)
         logger.info("agent listening on %s:%d", *address)
         serve(server)

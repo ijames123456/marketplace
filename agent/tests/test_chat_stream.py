@@ -26,7 +26,8 @@ from marketplace_agent.extract import (
     RefusedError,
     TruncatedError,
 )
-from marketplace_agent.server import make_anthropic_client
+from marketplace_agent.openai_compat import LLMError
+from marketplace_agent.providers import anthropic_client
 
 SETTINGS = Settings(model="claude-opus-5-5", effort="medium", use_fallbacks=True)
 
@@ -137,6 +138,8 @@ def test_client_gone_stops_everything() -> None:
         (LoopLimitError(), "loop_limit"),
         (InvalidOutputError(), "bad_answer"),
         (ExtractionError(), "bad_answer"),
+        # LLMError extends ExtractionError; a failed call is not a bad answer.
+        (LLMError("x", 429), "model_error"),
         (anthropic.AnthropicError(), "model_error"),
         (httpx2.ReadTimeout("x"), "model_error"),
         (httpx2.RemoteProtocolError("x"), "model_error"),
@@ -181,6 +184,6 @@ def test_real_client_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch: environment patcher.
     """
     monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
-    client = make_anthropic_client()
-    assert client.max_retries == 2
+    client = anthropic_client()
+    assert client.max_retries == 0
     assert (client.timeout.read, client.timeout.connect) == (60.0, 5.0)

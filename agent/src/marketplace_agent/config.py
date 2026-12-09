@@ -28,8 +28,20 @@ MAX_CONCURRENT_CHATS = 2
 # Per read, not for the whole answer: a stream that keeps talking is not cut.
 MODEL_TIMEOUT = 60.0
 MODEL_CONNECT_TIMEOUT = 5.0
-# The SDK retries 408, 409, 429, 5xx and connection errors, only before the stream starts.
-MODEL_MAX_RETRIES = 2
+# Retry.py does the retrying for every provider, so the SDK's own retry is off. Both on
+# would multiply: 3 x 3 calls for one question.
+MODEL_ATTEMPTS = 3
+BACKOFF_BASE = 1.0
+BACKOFF_CAP = 8.0
+# A retry that would end after this many seconds is not started: the shopper is waiting,
+# and the sleeping thread holds one of the few slots. Counted from the first model call
+# of the question, across all its tool rounds.
+RETRY_DEADLINE = 20.0
+MAX_RETRY_AFTER = 20.0
+# Token bucket per shopper: a burst of 5 questions, then one more every minute.
+RATE_BURST = 5
+RATE_PER_SECOND = 1 / 60
+RATE_MAX_USERS = 10_000
 
 
 @dataclass(frozen=True)

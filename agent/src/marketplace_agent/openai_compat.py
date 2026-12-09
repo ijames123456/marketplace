@@ -22,7 +22,46 @@ _STOP_REASONS = {"stop": "end_turn", "length": "max_tokens", "content_filter": "
 
 
 class LLMError(ExtractionError):
-    """The model API failed. The message never holds the request or the response body."""
+    """The model API failed. The message never holds the request or the response body.
+
+    Attributes:
+        status: the HTTP status, or None when no answer arrived (network failure).
+        retry_after: seconds the provider asked us to wait, if it said so.
+    """
+
+    def __init__(
+        self, message: str, status: int | None = None, retry_after: float | None = None
+    ) -> None:
+        """Describe the failure.
+
+        Args:
+            message: fixed text; never the body.
+            status: the HTTP status, if there was one.
+            retry_after: the parsed Retry-After header, if there was one.
+        """
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value: str | None) -> float | None:
+    """Read a Retry-After header.
+
+    Args:
+        value: the header text, if any.
+
+    Returns:
+        Seconds for a plain number. None for a missing, negative, non-finite or HTTP-date
+        value: a date needs a trusted clock, and we would rather use our own backoff.
+    """
+    if value is None:
+        return None
+    try:
+        seconds = float(value.strip())
+    except ValueError:
+        return None
+    # inf and nan parse as floats; neither is a usable wait.
+    return seconds if 0 <= seconds < float("inf") else None
 
 
 def _field(block: Any, name: str) -> Any:
@@ -439,7 +478,10 @@ class ChatClient:
             # Only the class name: the message can hold the URL or the request.
             raise LLMError(f"model API unreachable: {type(error).__name__}") from None
         if not response.is_success:
-            raise LLMError(f"model API returned {response.status_code}")
+            retry_after = parse_retry_after(response.headers.get("retry-after"))
+            raise LLMError(
+                f"model API returned {response.status_code}", response.status_code, retry_after
+            )
         try:
             data = response.json()
         except (ValueError, RecursionError):

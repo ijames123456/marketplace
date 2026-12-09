@@ -11,17 +11,32 @@ export interface FieldProblem {
 export class ApiError extends Error {
   readonly status: number;
   readonly fields: FieldProblem[];
+  /** Whole seconds from the Retry-After header; null when it is missing or not a plain number. */
+  readonly retryAfter: number | null;
 
   /**
    * @param status - the HTTP status
    * @param message - the Problem "detail", or a generic message
    * @param fields - the per-field problems; empty when there are none
+   * @param retryAfter - seconds to wait before asking again, when the server said so
    */
-  constructor(status: number, message: string, fields: FieldProblem[]) {
+  constructor(status: number, message: string, fields: FieldProblem[], retryAfter: number | null = null) {
     super(message);
     this.status = status;
     this.fields = fields;
+    this.retryAfter = retryAfter;
   }
+}
+
+/**
+ * Reads a Retry-After header.
+ * @param value - the header text, or null when the response has none
+ * @returns whole seconds, or null for anything else. An HTTP date is not parsed: it would need
+ * a trusted clock, and a wrong guess would let the shopper ask too early or wait too long.
+ */
+export function parseRetryAfter(value: string | null): number | null {
+  if (value === null || !/^\d{1,6}$/.test(value.trim())) return null;
+  return Number(value.trim());
 }
 
 /**
@@ -56,7 +71,7 @@ export function postJSON(path: string, body: unknown): Promise<Response> {
 export async function apiError(res: Response): Promise<ApiError> {
   const body = await readJSON(res);
   const message = detailOf(body) ?? `request failed (HTTP ${res.status})`;
-  return new ApiError(res.status, message, fieldsOf(body));
+  return new ApiError(res.status, message, fieldsOf(body), parseRetryAfter(res.headers.get("Retry-After")));
 }
 
 /**
