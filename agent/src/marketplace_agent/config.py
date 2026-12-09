@@ -8,6 +8,8 @@ DEFAULT_MODEL = "claude-opus-5-5"
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 # Thinking cannot be turned off on the default model and counts toward this limit.
 MAX_TOKENS = 16000
+# The default of the Go server's -addr flag.
+DEFAULT_API_URL = "http://localhost:8080"
 
 
 @dataclass(frozen=True)
@@ -49,3 +51,21 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         effort=effort,
         use_fallbacks=wanted and not model.startswith("claude-haiku"),
     )
+
+
+def load_api_url(env: Mapping[str, str]) -> str:
+    """Find the marketplace API.
+
+    Args:
+        env: the environment, usually os.environ.
+
+    Returns:
+        The base URL without a trailing slash.
+
+    Raises:
+        ValueError: MARKETPLACE_API_URL is not an http or https URL.
+    """
+    url = env.get("MARKETPLACE_API_URL") or DEFAULT_API_URL
+    if not url.startswith(("http://", "https://")):
+        raise ValueError("MARKETPLACE_API_URL must start with http:// or https://")
+    return url.rstrip("/")

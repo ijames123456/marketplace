@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -31,16 +32,18 @@ const (
 	// trigram indexes once PostgreSQL switches to a generic plan.
 	searchAllSQL = `SELECT ` + columns + ` FROM products
 		WHERE id > $1 AND (NOT $2 OR stock > 0)
+		  AND price_satang BETWEEN $3 AND $4
 		ORDER BY id
-		LIMIT $3`
+		LIMIT $5`
 
 	// ESCAPE '\' pairs with containsPattern in like.go. The parentheses around
 	// the OR matter: without them AND would bind tighter and break the filter.
 	searchSQL = `SELECT ` + columns + ` FROM products
 		WHERE (name ILIKE $1 ESCAPE '\' OR description ILIKE $1 ESCAPE '\')
 		  AND id > $2 AND (NOT $3 OR stock > 0)
+		  AND price_satang BETWEEN $4 AND $5
 		ORDER BY id
-		LIMIT $4`
+		LIMIT $6`
 
 	// "Upsert": insert, or replace when the id already exists.
 	// created_at is left alone; updated_at moves.
@@ -103,10 +106,11 @@ func (r *ProductRepository) Search(ctx context.Context, p catalog.SearchParams) 
 		rows pgx.Rows
 		err  error
 	)
+	low, high := int64(p.MinPrice), upperBound(p.MaxPrice)
 	if q := strings.TrimSpace(p.Query); q == "" {
-		rows, err = r.pool.Query(ctx, searchAllSQL, p.AfterID, p.InStockOnly, p.Limit)
+		rows, err = r.pool.Query(ctx, searchAllSQL, p.AfterID, p.InStockOnly, low, high, p.Limit)
 	} else {
-		rows, err = r.pool.Query(ctx, searchSQL, containsPattern(q), p.AfterID, p.InStockOnly, p.Limit)
+		rows, err = r.pool.Query(ctx, searchSQL, containsPattern(q), p.AfterID, p.InStockOnly, low, high, p.Limit)
 	}
 	if err != nil {
 		return nil, wrapErr(ctx, "search products", err)
@@ -128,6 +132,15 @@ func (r *ProductRepository) Search(ctx context.Context, p catalog.SearchParams) 
 		return nil, wrapErr(ctx, "search products", err)
 	}
 	return result, nil
+}
+
+// upperBound turns the "no upper bound" value 0 of price into the largest
+// bigint, so the SQL needs no extra OR. It returns the value to bind.
+func upperBound(price catalog.Money) int64 {
+	if price == 0 {
+		return math.MaxInt64
+	}
+	return int64(price)
 }
 
 // appendRow scans the current row of rows and returns result with that

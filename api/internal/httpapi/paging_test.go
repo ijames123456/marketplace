@@ -70,6 +70,20 @@ type pagingInputCase struct {
 	wantField string
 }
 
+// TestListPriceFilter checks that the price filter is applied before the limit
+// across pages. t is the test; it returns nothing.
+func TestListPriceFilter(t *testing.T) {
+	h, _ := newHandler(seededRepo(), time.Second)
+	first := decode[listBody](t, get(h, "/products?max_price_satang=100000&limit=1"))
+	if len(first.Items) != 1 || first.Items[0].ID != "p2" || first.NextCursor == nil {
+		t.Fatalf("page 1 = %+v next %v", first.Items, first.NextCursor)
+	}
+	second := decode[listBody](t, get(h, "/products?max_price_satang=100000&limit=1&cursor="+*first.NextCursor))
+	if len(second.Items) != 1 || second.Items[0].ID != "p3" || second.NextCursor != nil {
+		t.Fatalf("page 2 = %+v next %v", second.Items, second.NextCursor)
+	}
+}
+
 // TestListPaginationBadInput checks the status (and the field named in a 422)
 // for bad limit and cursor values. t is the test; it returns nothing.
 func TestListPaginationBadInput(t *testing.T) {
@@ -80,6 +94,11 @@ func TestListPaginationBadInput(t *testing.T) {
 		{"limit negative", "/products?limit=-5", 422, "limit"},
 		{"limit over the maximum", "/products?limit=101", 422, "limit"},
 		{"limit at the maximum", "/products?limit=100", 200, ""},
+		{"price not a number", "/products?max_price_satang=abc", 400, ""},
+		{"price zero", "/products?max_price_satang=0", 422, "max_price_satang"},
+		{"price above any product", "/products?min_price_satang=100000001", 422, "min_price_satang"},
+		{"maximum above any product", "/products?max_price_satang=100000001", 422, "max_price_satang"},
+		{"empty price range", "/products?min_price_satang=200000&max_price_satang=100000", 422, "min_price_satang"},
 		{"cursor not base64", "/products?cursor=!!!", 400, ""},
 		{"cursor decodes to nothing", "/products?cursor=", 200, ""}, // empty = first page
 	}

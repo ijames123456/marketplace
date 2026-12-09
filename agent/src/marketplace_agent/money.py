@@ -30,3 +30,15 @@ def baht_to_satang(amount: str) -> int:
     if satang <= 0:
         raise ValueError("amount must be positive")
     return satang
+
+
+def satang_to_baht(satang: int) -> str:
+    """Format an amount for people.
+
+    Args:
+        satang: a price, zero or more.
+
+    Returns:
+        Baht with thousands separators and two decimals, such as "1,890.00".
+    """
+    return f"{satang // 100:,}.{satang % 100:02d}"

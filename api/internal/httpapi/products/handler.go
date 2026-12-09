@@ -47,32 +47,74 @@ type ListResponse struct {
 
 // ---- handlers ---------------------------------------------------------------
 
-// listProducts answers GET /products?q=&in_stock=&limit=&cursor= with one
-// page of products, or a problem response. It writes to w and returns nothing.
-func (h *Handler) listProducts(w http.ResponseWriter, r *http.Request) {
+// parseSearch reads q, in_stock, min_price_satang, max_price_satang, limit and
+// cursor from r. It returns the search and true, or writes a problem response
+// to w and returns false.
+func (h *Handler) parseSearch(w http.ResponseWriter, r *http.Request) (catalog.SearchInput, bool) {
 	params := r.URL.Query() // parses the query string; do it once, not per parameter
+	none := catalog.SearchInput{}
 
 	inStockOnly, ok := parseInStock(w, r, params.Get("in_stock"))
 	if !ok {
-		return
+		return none, false
+	}
+	minPrice, ok := h.parsePrice(w, r, "min_price", params.Get("min_price_satang"))
+	if !ok {
+		return none, false
+	}
+	maxPrice, ok := h.parsePrice(w, r, "max_price", params.Get("max_price_satang"))
+	if !ok {
+		return none, false
 	}
 	limit, ok := h.parseLimit(w, r, params.Get("limit"))
+	if !ok {
+		return none, false
+	}
+	after, err := decodeCursor(params.Get("cursor"))
+	if err != nil {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, `query parameter "cursor" is not valid: use the next_cursor value of a previous response`, nil)
+		return none, false
+	}
+	return catalog.SearchInput{
+		Query:       params.Get("q"),
+		InStockOnly: inStockOnly,
+		MinPrice:    minPrice,
+		MaxPrice:    maxPrice,
+		After:       after,
+		Limit:       limit,
+	}, true
+}
+
+// parsePrice reads the price bound raw of the domain field named field. It
+// returns the amount (0 when raw is empty) and true, or writes 400 (not an
+// integer) or 422 (below 1) to w and returns false.
+func (h *Handler) parsePrice(w http.ResponseWriter, r *http.Request, field, raw string) (catalog.Money, bool) {
+	if raw == "" {
+		return 0, true
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, fmt.Sprintf(`query parameter "%s_satang" must be an integer`, field), nil)
+		return 0, false
+	}
+	if v < 1 {
+		// 0 must not silently mean "no bound".
+		h.rsp.Error(w, r, &catalog.ValidationError{Fields: []catalog.FieldError{
+			{Field: field, Message: fmt.Sprintf("must be between 1 and %d", catalog.MaxPrice)}}})
+		return 0, false
+	}
+	return catalog.Money(v), true // the upper bound is checked by the Service
+}
+
+// listProducts answers GET /products (see parseSearch for the parameters) with one
+// page of products, or a problem response. It writes to w and returns nothing.
+func (h *Handler) listProducts(w http.ResponseWriter, r *http.Request) {
+	search, ok := h.parseSearch(w, r)
 	if !ok {
 		return
 	}
 
-	after, err := decodeCursor(params.Get("cursor"))
-	if err != nil {
-		httpx.WriteProblem(w, r, http.StatusBadRequest, `query parameter "cursor" is not valid: use the next_cursor value of a previous response`, nil)
-		return
-	}
-
-	page, err := h.svc.SearchProducts(r.Context(), catalog.SearchInput{
-		Query:       params.Get("q"),
-		InStockOnly: inStockOnly,
-		After:       after,
-		Limit:       limit,
-	})
+	page, err := h.svc.SearchProducts(r.Context(), search)
 	if err != nil {
 		h.rsp.Error(w, r, err)
 		return

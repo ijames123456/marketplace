@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan; it does not call the API yet, and it has not been run against the real Claude API. Checkout, MCP, the agent loop and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan, and answers questions by calling read-only catalog tools; it has not been run against the real Claude API. Checkout, MCP, multi-step agents and payment are not built yet.
 
 > ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -102,6 +102,8 @@ A real call is billed. Set `ANTHROPIC_API_KEY` in the environment (`.env` is not
 
 ```bash
 uv run python -m marketplace_agent.cli "หาหูฟังไม่เกิน 2,000 บาท"
+# needs the API running; MARKETPLACE_API_URL defaults to http://localhost:8080
+uv run python -m marketplace_agent.ask "หาหูฟังไม่เกิน 2,000 บาท"
 ```
 
 `AGENT_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is cheaper), `AGENT_EFFORT` and `AGENT_FALLBACKS=off` are optional.
