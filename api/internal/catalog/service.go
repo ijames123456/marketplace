@@ -51,6 +51,8 @@ const (
 type SearchInput struct {
 	Query       string
 	InStockOnly bool
+	MinPrice    Money  // inclusive; 0 = no lower bound
+	MaxPrice    Money  // inclusive; 0 = no upper bound
 	After       string // ID of the last product of the previous page; "" = first page
 	Limit       int    // 0 = DefaultPageSize
 }
@@ -63,27 +65,51 @@ type Page struct {
 	NextAfter string
 }
 
-// SearchProducts finds products whose name or description contains Query,
-// one page at a time, ordered by ID.
-//
-// in carries the query, the in-stock filter, the cursor (After) and the page
-// size (0 = DefaultPageSize). It returns the page (Items is never nil;
-// NextAfter is "" on the last page), a *ValidationError for a query over MaxQueryLen
-// characters or a limit outside 1..MaxPageSize, or the wrapped Repository error.
-func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, error) {
+// validateSearch checks the values of in. It returns one FieldError per broken
+// rule, or nil when the search is acceptable. Limit 0 means the default.
+func validateSearch(in SearchInput) []FieldError {
 	var problems []FieldError
 	if utf8.RuneCountInString(in.Query) > MaxQueryLen { // characters, not bytes
 		problems = append(problems, FieldError{Field: "query", Message: fmt.Sprintf("must be at most %d characters", MaxQueryLen)})
 	}
-	limit := in.Limit
-	switch {
-	case limit == 0:
-		limit = DefaultPageSize
-	case limit < 0 || limit > MaxPageSize:
+	if in.Limit < 0 || in.Limit > MaxPageSize {
 		problems = append(problems, FieldError{Field: "limit", Message: fmt.Sprintf("must be between 1 and %d", MaxPageSize)})
 	}
-	if len(problems) > 0 {
+	return append(problems, validatePriceRange(in.MinPrice, in.MaxPrice)...)
+}
+
+// validatePriceRange checks the bounds low and high, where 0 means no bound.
+// It returns one FieldError per broken rule, or nil.
+func validatePriceRange(low, high Money) []FieldError {
+	var problems []FieldError
+	outOfRange := fmt.Sprintf("must be between 1 and %d", MaxPrice)
+	if low < 0 || low > MaxPrice {
+		problems = append(problems, FieldError{Field: "min_price", Message: outOfRange})
+	}
+	if high < 0 || high > MaxPrice {
+		problems = append(problems, FieldError{Field: "max_price", Message: outOfRange})
+	}
+	// An empty range is a mistake of the caller, not "no results".
+	if high > 0 && low > high {
+		problems = append(problems, FieldError{Field: "min_price", Message: "must not be above the maximum price"})
+	}
+	return problems
+}
+
+// SearchProducts finds products whose name or description contains Query,
+// one page at a time, ordered by ID.
+//
+// in carries the query, the in-stock and price filters, the cursor (After) and the page
+// size (0 = DefaultPageSize). It returns the page (Items is never nil;
+// NextAfter is "" on the last page), a *ValidationError for a query over MaxQueryLen
+// characters, a limit outside 1..MaxPageSize or a bad price range, or the wrapped Repository error.
+func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, error) {
+	if problems := validateSearch(in); len(problems) > 0 {
 		return Page{}, &ValidationError{Fields: problems}
+	}
+	limit := in.Limit
+	if limit == 0 {
+		limit = DefaultPageSize
 	}
 
 	// Ask for ONE extra row. If it comes back, another page exists, and we
@@ -93,6 +119,8 @@ func (s *Service) SearchProducts(ctx context.Context, in SearchInput) (Page, err
 	rows, err := s.repo.Search(ctx, SearchParams{
 		Query:       in.Query,
 		InStockOnly: in.InStockOnly,
+		MinPrice:    in.MinPrice,
+		MaxPrice:    in.MaxPrice,
 		AfterID:     in.After,
 		Limit:       limit + 1,
 	})

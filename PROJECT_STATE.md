@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 15 Structured Output
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 16 Tool Calling
 
 ## Current
 - Week: 4
 - Phase: LLM
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -44,6 +44,9 @@
 | 2026-12-09 | agent/ ใช้ Python 3.12 + uv (3.10 ใน PATH หมดอายุแล้ว) | — | รออนุมัติ |
 | 2026-12-09 | default `claude-opus-5-5`, เปลี่ยนด้วย `AGENT_MODEL`; effort `medium`; `fallbacks="default"` | ค่าเริ่มต้นของ SDK docs; haiku ถูกกว่าสำหรับพัฒนา | รออนุมัติ |
 | 2026-12-09 | JSON Schema เขียนมือ + Pydantic ตรวจซ้ำ; model คืนบาทเป็น string โค้ดแปลงเป็นสตางค์; คำค้นสูงสุด 3 คำ (ไทย/อังกฤษ) | model output ไม่น่าเชื่อถือ; ชื่อสินค้าเป็นอังกฤษ | รออนุมัติ |
+| 2026-12-09 | ตัวกรองราคาใน API: `min_price_satang`/`max_price_satang` รวมขอบ, กรองก่อน limit; ไม่ใช่เลข = 400, นอกช่วงหรือ min > max = 422 | กรองหลัง LIMIT ให้หน้าขาด | รออนุมัติ |
+| 2026-12-09 | เขียน tool loop เอง ไม่ใช้ `tool_runner`; สูงสุด 4 รอบ, 3 call ต่อรอบ, รอบสุดท้าย `tool_choice: none`; timeout 5 วินาที | ให้เห็นขั้นตรวจและจำกัดค่าใช้จ่าย | รออนุมัติ |
+| 2026-12-09 | tool เป็น GET อย่างเดียว (`search_products`, `get_product`); ไม่ส่ง description ให้ model | ลดช่องทาง prompt injection | รออนุมัติ |
 
 ## Verified Versions
 | รายการ | เวอร์ชัน | ตรวจเมื่อ | แหล่ง |
@@ -107,8 +110,10 @@
 - [x] บทที่ 13 ตะกร้าสินค้า (lessons/w3-13-cart.md): internal/cart + carttest, migration 0003, GET /cart, PUT/DELETE /cart/items/{id}, หน้า /cart และปุ่มในหน้าสินค้า — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), npm format:check/lint/test 71 กรณี/build, curl, Chrome 158 + Edge 158 (headless, memory store) ผ่าน; review โค้ดใน PR #15 และแก้ 4 ข้อแล้ว, ยังไม่ได้ตรวจ Firefox, Safari, เบราว์เซอร์กับ PostgreSQL store
 - [x] บทที่ 14 Idempotency-Key (lessons/w3-14-idempotency-key.md): `Repository.CreateOnce` + contract test พร้อมกัน, migration 0004, header ใน POST /products, openapi.yaml — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), curl กับ memory store ผ่าน; ยังไม่ได้ลองกับเบราว์เซอร์หรือ Swagger UI
 - [x] บทที่ 15 Structured Output (lessons/w4-15-structured-output.md): agent/ แปลงคำขอเป็น SearchPlan; CI job `agent` — ruff และ pytest 44 กรณีผ่านบนเครื่อง; **ไม่ได้เรียก Claude API จริง** (ไม่มี credential); CI รันผ่านบน GitHub Actions ใน PR #22
+- [x] บทที่ 16 Tool Calling (lessons/w4-16-tool-calling.md): ตัวกรองราคาใน API, tool loop ใน agent/ — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), ruff, pytest 77 ผ่าน 1 skip, `search_tool` กับ Go API จริง (memory store); **ไม่ได้เรียก Claude API จริง**; CI ยังไม่ได้รัน
 
 ## In Progress
+- [x] Exercise บทที่ 16 (tool `get_product`) และ Knowledge Check — Claude ใส่ใน agent/ ตามคำขอผู้เรียน (9 ธ.ค. 2026)
 - [x] Exercise บทที่ 15 (สกุลเงินอื่น) และเฉลย Knowledge Check — Claude ใส่ใน agent/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); pytest ผ่าน
 - [x] ภาษา ไทย/อังกฤษ และ dark mode ใน web/ ตามคำขอผู้เรียน (branch `web-i18n-darkmode`) — npm format/lint/test 83 กรณี/build ผ่าน; Edge headless ดูหน้ารายการ (light, dark) และ login (dark) แล้ว; การกดปุ่มในเบราว์เซอร์จริง, หน้าตะกร้าและหน้าสินค้ายังไม่ได้ดู
 - [x] Exercise บทที่ 14 (header `Idempotent-Replayed: true`) — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026) พร้อมเฉลย Knowledge Check ในบทเรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker) ผ่าน
@@ -135,7 +140,11 @@
 
 ## Known Issues
 - agent/ ยังไม่เคยเรียก API จริง: ไม่ยืนยันว่า request ถูกรับ, หรือ model แปลไทยถูก (กับ haiku โค้ดไม่ส่ง fallbacks เพราะเอกสาร SDK ว่าไม่มีผล)
-- API ไม่มี filter ราคา; กรองฝั่ง client หลัง LIMIT ให้หน้าขาดได้ (ต้องตัดสินในบทที่ 16)
+- `price_satang` ไม่มี index
+- assistant ขอหน้าถัดไปไม่ได้ และไม่ตรวจว่าราคาในคำตอบตรงกับผล tool
+- ชื่อสินค้ามาจากผู้ใช้คนใดก็ได้ จึงใส่คำสั่งแฝงให้ model ได้
+- คำตอบของ model พิมพ์ออกจอโดยไม่กรอง control character
+- ฐานข้อมูล `marketplace_test` ใน container `api-db-1` ยังไม่มี migration 0004 (integration test ล้มจนกว่าจะรัน migrate.sh)
 - ชื่อสินค้าเป็นอังกฤษ คำค้นไทยจึงไม่เจอ
 - CLAUDE.md ยังไม่พูดถึง agent/ (คำสั่งตรวจ, ภาษาของ comment) — รอผู้เรียนอนุมัติก่อนแก้
 - security.yml ยังไม่ตรวจช่องโหว่ dependency ของ Python และ CodeQL ยังไม่รวม python
@@ -201,7 +210,8 @@
 | lessons/w3-13-cart.md | บทที่ 13 |
 | lessons/w3-14-idempotency-key.md | บทที่ 14 |
 | lessons/w4-15-structured-output.md | บทที่ 15 |
-| agent/ | Python: คำขอภาษาคนเป็น SearchPlan ด้วย Claude |
+| lessons/w4-16-tool-calling.md | บทที่ 16 |
+| agent/ | Python: SearchPlan และ assistant ที่ค้นสินค้าผ่าน tool calling |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |
 | web/src/cart/ | หน้าตะกร้า, ปุ่มใส่ตะกร้า, useCart |
 | web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |

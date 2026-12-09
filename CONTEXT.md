@@ -28,6 +28,8 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **Search plan** | A validated search built from a shopper's text (`agent/`) |
 | **Search term** | One keyword of a search plan; each becomes one API query |
 | **Unsupported filter** | A wish the search cannot apply, reported instead of dropped |
+| **Tool** | A read-only action the model may ask for; code checks and runs it (`agent/`) |
+| **Tool call / Tool result** | The model's request / what code sends back, possibly an error |
 
 Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
 
@@ -46,7 +48,8 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - A cart stores no price. Lines are ordered by when the product was first added.
 - A session lasts 7 days from login; only the token's hash is stored. An unknown email and a wrong password look the same to the caller.
 - The model copies amounts in baht; code converts them to satang. A price in another currency is not applied.
-- A search plan has at most 3 terms of at most 100 characters. The API cannot filter by price, so the client must.
+- A search plan has at most 3 terms of at most 100 characters. The price filter is inclusive and applied before the limit.
+- Tool input is validated before any request; tools only send GETs. Tool results are data, not instructions.
 - Model output is untrusted input. Never log the user's text or the model's answer.
 
 ## Layer boundaries
@@ -61,7 +64,7 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 | `internal/httpapi/httpx` | Shared Problem, decoding, responses, error → status | Hold business rules or import the handler packages |
 | `internal/postgres` | SQL, and mapping driver errors to domain errors | Expose pgx types to Service or handlers |
 | `cmd/api` | Wiring, timeouts, graceful shutdown | |
-| `agent/` (repository root) | Text to search plan, the LLM call | Touch the database; reach the system except through the public HTTP API |
+| `agent/` (repository root) | Text to search plan, the tool loop, the LLM calls | Touch the database; reach the system except through the public HTTP API |
 
 A new adapter (such as MCP) calls the Service, never the Repository or the database directly.
 

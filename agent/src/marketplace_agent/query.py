@@ -29,7 +29,7 @@ class ShoppingQueryDraft(BaseModel):
     unsupported: list[str]
 
 
-def _nullable_string(description: str) -> dict[str, Any]:
+def nullable_string(description: str) -> dict[str, Any]:
     """Describe a value that is a string or null.
 
     Args:
@@ -61,8 +61,8 @@ QUERY_SCHEMA: dict[str, Any] = {
         "is_product_search": {"type": "boolean"},
         "search_terms": {**_STRINGS, "description": "At most 3 short product keywords"},
         "currency": {"type": "string", "enum": ["THB", "OTHER"]},
-        "min_price": _nullable_string("Lowest price as plain digits, or null"),
-        "max_price": _nullable_string("Highest price as plain digits, or null"),
+        "min_price": nullable_string("Lowest price as plain digits, or null"),
+        "max_price": nullable_string("Highest price as plain digits, or null"),
         "in_stock_only": {"type": "boolean"},
         "unsupported": {**_STRINGS, "description": "Wishes the search cannot express, in Thai"},
     },
@@ -219,22 +219,11 @@ def to_query_params(plan: SearchPlan, limit: int = 20) -> list[dict[str, str]]:
     Returns:
         One parameter set per keyword, because the API has no OR; one without q if there are none.
     """
+    optional = {
+        "in_stock": "true" if plan.in_stock_only else None,
+        "min_price_satang": plan.min_price_satang,
+        "max_price_satang": plan.max_price_satang,
+    }
     base = {"limit": str(limit)}
-    if plan.in_stock_only:
-        base["in_stock"] = "true"
+    base.update({name: str(value) for name, value in optional.items() if value is not None})
     return [{"q": term, **base} for term in plan.search_terms] or [base]
-
-
-def price_matches(price_satang: int, plan: SearchPlan) -> bool:
-    """Check a product price on the client, because the API cannot filter by price.
-
-    Args:
-        price_satang: the product's price.
-        plan: the validated search.
-
-    Returns:
-        True when the price is within the inclusive bounds.
-    """
-    too_low = plan.min_price_satang is not None and price_satang < plan.min_price_satang
-    too_high = plan.max_price_satang is not None and price_satang > plan.max_price_satang
-    return not (too_low or too_high)

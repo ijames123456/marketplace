@@ -92,12 +92,24 @@ func appendIfMatch(result []Product, p Product, params SearchParams, q string) [
 	if params.InStockOnly && !p.InStock() {
 		return result
 	}
+	if !inPriceRange(p.Price, params) {
+		return result
+	}
 	if q == "" ||
 		strings.Contains(strings.ToLower(p.Name), q) ||
 		strings.Contains(strings.ToLower(p.Description), q) {
 		return append(result, p)
 	}
 	return result
+}
+
+// inPriceRange reports whether price is within the inclusive bounds of params.
+// A bound of 0 does not restrict.
+func inPriceRange(price Money, params SearchParams) bool {
+	if price < params.MinPrice {
+		return false
+	}
+	return params.MaxPrice == 0 || price <= params.MaxPrice
 }
 
 // Save stores p, replacing any product with the same ID (upsert). It returns

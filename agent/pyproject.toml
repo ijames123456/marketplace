@@ -1,10 +1,11 @@
 [project]
 name = "marketplace-agent"
 version = "0.1.0"
-description = "LLM side of the marketplace: shopping text to a validated search plan"
+description = "LLM side of the marketplace: search plans and a read-only shopping assistant"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=1,<2",
+    "httpx2>=2,<3",
     "pydantic>=2,<3",
 ]
 

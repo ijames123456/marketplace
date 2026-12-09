@@ -144,6 +144,35 @@ func assertLimitRejected(t *testing.T, svc *Service, limit int) {
 	}
 }
 
+// TestSearchProductsRejectsBadPriceRange checks which field a bad range names.
+// t is the test; it returns nothing.
+func TestSearchProductsRejectsBadPriceRange(t *testing.T) {
+	svc := newTestService()
+	cases := []struct {
+		name  string
+		in    SearchInput
+		field string
+	}{
+		{"negative minimum", SearchInput{MinPrice: -1}, "min_price"},
+		{"maximum above any price", SearchInput{MaxPrice: MaxPrice + 1}, "max_price"},
+		{"empty range", SearchInput{MinPrice: 200, MaxPrice: 100}, "min_price"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) { assertSearchRejects(t, svc, tc.in, tc.field) })
+	}
+}
+
+// assertSearchRejects searches svc with in and reports through t unless the
+// error is a *ValidationError whose first field is field.
+func assertSearchRejects(t *testing.T, svc *Service, in SearchInput, field string) {
+	t.Helper()
+	_, err := svc.SearchProducts(context.Background(), in)
+	var invalid *ValidationError
+	if !errors.As(err, &invalid) || invalid.Fields[0].Field != field {
+		t.Errorf("error = %v, want a ValidationError on %q", err, field)
+	}
+}
+
 // TestAddProductValidation checks that a product breaking three rules
 // returns one *ValidationError with three fields. t is the test.
 func TestAddProductValidation(t *testing.T) {

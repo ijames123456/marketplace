@@ -47,6 +47,8 @@ type Reservation struct {
 type SearchParams struct {
 	Query       string // case-insensitive text in name or description; "" matches all
 	InStockOnly bool   // only products with stock > 0
+	MinPrice    Money  // inclusive; 0 = no lower bound
+	MaxPrice    Money  // inclusive; 0 = no upper bound
 	AfterID     string // "" = from the start; otherwise only products with ID > AfterID
 	Limit       int    // maximum rows to return; must be >= 1
 }

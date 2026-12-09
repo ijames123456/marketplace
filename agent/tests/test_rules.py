@@ -14,7 +14,6 @@ from marketplace_agent.query import (
     PlanError,
     SearchPlan,
     ShoppingQueryDraft,
-    price_matches,
     to_query_params,
     to_search_plan,
 )
@@ -116,8 +115,8 @@ def test_headphone_plan_and_queries() -> None:
     assert plan is not None
     assert plan.max_price_satang == 200000
     assert to_query_params(plan) == [
-        {"q": "Headphones", "limit": "20", "in_stock": "true"},
-        {"q": "หูฟัง", "limit": "20", "in_stock": "true"},
+        {"q": "Headphones", "limit": "20", "in_stock": "true", "max_price_satang": "200000"},
+        {"q": "หูฟัง", "limit": "20", "in_stock": "true", "max_price_satang": "200000"},
     ]
 
 
@@ -125,7 +124,7 @@ def test_no_terms_gives_one_query_without_q() -> None:
     """A price-only request still searches."""
     plan = plan_for(search_terms=[])
     assert plan is not None
-    assert to_query_params(plan) == [{"limit": "20"}]
+    assert to_query_params(plan) == [{"limit": "20", "max_price_satang": "200000"}]
 
 
 def test_not_a_search() -> None:
@@ -170,9 +169,10 @@ def test_limits_at_the_edge() -> None:
     assert plan.max_price_satang is None
 
 
-def test_price_matches_is_inclusive() -> None:
-    """Both bounds are part of the range."""
-    plan = plan_for(min_price="100", max_price="2000")
+def test_both_bounds_are_sent() -> None:
+    """The API filters by price, so the bounds travel with each query."""
+    plan = plan_for(search_terms=[], min_price="100", max_price="2000")
     assert plan is not None
-    prices = [9999, 10000, 200000, 200001]
-    assert [price_matches(price, plan) for price in prices] == [False, True, True, False]
+    assert to_query_params(plan) == [
+        {"limit": "20", "min_price_satang": "10000", "max_price_satang": "200000"}
+    ]

@@ -37,8 +37,9 @@ paths:
       summary: Search products (one page at a time)
       description: >
         Results are ordered by id. To get the next page, send the next_cursor
-        of the previous response as cursor, together with the same q, in_stock
-        and limit. next_cursor is null on the last page. A cursor is an opaque
+        of the previous response as cursor, together with the same q, in_stock,
+        min_price_satang, max_price_satang and limit. A min_price_satang above
+        max_price_satang answers 422. next_cursor is null on the last page. A cursor is an opaque
         string: do not build or edit it.
       parameters:
         - name: q
@@ -49,6 +50,14 @@ paths:
           in: query
           description: When true, only products with stock > 0.
           schema: { type: boolean }
+        - name: min_price_satang
+          in: query
+          description: Only products with price_satang at or above this value.
+          schema: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
+        - name: max_price_satang
+          in: query
+          description: Only products with price_satang at or below this value.
+          schema: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
         - name: limit
           in: query
           description: Maximum items per page.

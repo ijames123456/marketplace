@@ -15,7 +15,12 @@ import (
 // ---- error -> HTTP mapping --------------------------------------------------
 
 // publicFieldName maps domain field names to the names clients actually send.
-var publicFieldName = map[string]string{"price": "price_satang", "query": "q"}
+var publicFieldName = map[string]string{
+	"price":     "price_satang",
+	"query":     "q",
+	"min_price": "min_price_satang",
+	"max_price": "max_price_satang",
+}
 
 // Error is the ONE place where domain errors become HTTP responses.
 // The order of the cases matters: most specific first.

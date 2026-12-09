@@ -68,6 +68,7 @@ func Run(t *testing.T, newRepo Factory) {
 	t.Run("Get of a missing id returns ErrNotFound", bind(newRepo, testGetMissing))
 	t.Run("Search", bind(newRepo, testSearch))
 	t.Run("Search paging", bind(newRepo, testSearchPaging))
+	t.Run("Search by price", bind(newRepo, testSearchByPrice))
 	t.Run("Save inserts a new product", bind(newRepo, testSaveInserts))
 	t.Run("Save with an existing id replaces it (upsert)", bind(newRepo, testSaveUpserts))
 	t.Run("ReserveStock", bind(newRepo, testReserveStock))
@@ -163,6 +164,45 @@ func assertIDAt(t *testing.T, got []catalog.Product, i int, want string) {
 	t.Helper()
 	if got[i].ID != want {
 		t.Errorf("result[%d] = %q, want %q (full result: %v)", i, got[i].ID, want, ids(got))
+	}
+}
+
+// priceCase is one price-filtered search and the IDs it must return.
+type priceCase struct {
+	name   string
+	params catalog.SearchParams
+	want   []string
+}
+
+// testSearchByPrice checks that both price bounds are inclusive, optional and
+// applied before the limit. It reports through t.
+func testSearchByPrice(t *testing.T, newRepo Factory) {
+	repo := seeded(t, newRepo)
+	cases := []priceCase{
+		{"bounds are inclusive", catalog.SearchParams{MinPrice: 99000, MaxPrice: 189000, Limit: 10}, []string{"p1", "p3", "p5"}},
+		{"no lower bound", catalog.SearchParams{MaxPrice: 50000, Limit: 10}, []string{"p2", "p4"}},
+		{"no upper bound", catalog.SearchParams{MinPrice: 159000, Limit: 10}, []string{"p1", "p5"}},
+		{"applied before the limit", catalog.SearchParams{MaxPrice: 50000, Limit: 1}, []string{"p2"}},
+		{"applied after the cursor", catalog.SearchParams{MaxPrice: 50000, AfterID: "p2", Limit: 1}, []string{"p4"}},
+		{"combines with query and stock", catalog.SearchParams{Query: "headphones", MaxPrice: 200000, InStockOnly: true, Limit: 10}, []string{"p1"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) { runPriceCase(t, repo, tc) })
+	}
+}
+
+// runPriceCase searches repo with tc.params and reports through t when the IDs
+// differ from tc.want.
+func runPriceCase(t *testing.T, repo catalog.Repository, tc priceCase) {
+	got, err := repo.Search(context.Background(), tc.params)
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if len(got) != len(tc.want) {
+		t.Fatalf("got %+v, want ids %v", got, tc.want)
+	}
+	for i, id := range tc.want {
+		assertIDAt(t, got, i, id)
 	}
 }
 
