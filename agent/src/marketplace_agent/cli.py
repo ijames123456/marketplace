@@ -43,7 +43,7 @@ def failure_message(error: Exception) -> str:
     if not isinstance(error, TypeError):
         # Only the class name: API error bodies can quote the request.
         return f"request failed: {type(error).__name__}"
-    # The SDK raises TypeError when it finds no credentials.
+    # The SDK raises TypeError("Could not resolve authentication method...") without credentials.
     if "authentication" not in str(error):
         raise error
     return "no Anthropic credentials found; set ANTHROPIC_API_KEY"

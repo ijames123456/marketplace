@@ -5,7 +5,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def no_real_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Hide credentials and settings from the environment. Tests only ever use fakes.
+    """Hide credentials and settings from the environment. No test may reach the API.
 
     Args:
         monkeypatch: pytest's environment patcher.

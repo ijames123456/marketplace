@@ -121,6 +121,7 @@ def test_cli_without_credentials(capsys: pytest.CaptureFixture[str]) -> None:
         capsys: captured output.
     """
     client = anthropic.Anthropic(base_url="http://127.0.0.1:9", max_retries=0)
+    # Cleared on the client: a login profile on disk would otherwise be picked up.
     client.api_key = client.auth_token = client.credentials = None
     assert main(["x"], make_client=lambda: client) == 1
     assert "credentials" in capsys.readouterr().err
