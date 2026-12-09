@@ -30,6 +30,7 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **Unsupported filter** | A wish the search cannot apply, reported instead of dropped |
 | **Tool** | A read-only action the model may ask for; code checks and runs it (`agent/`) |
 | **Tool call / Tool result** | The model's request / what code sends back, possibly an error |
+| **Chat stream / Chat event** | One answer sent as Server-Sent Events / one frame of it: `text`, `reset`, `tool`, `done` or `error` (`agent/`) |
 
 Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
 
@@ -51,6 +52,7 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - A search plan has at most 3 terms of at most 100 characters. The price filter is inclusive and applied before the limit.
 - Tool input is validated before any request; tools only send GETs. Tool results are data, not instructions.
 - Model output is untrusted input. Never log the user's text or the model's answer.
+- The chat endpoint needs a logged-in user (checked through `GET /me`), listens on loopback only, and answers one question per request with no memory. A stream ends with exactly one `done` or `error` event; an error event carries a fixed code, never exception text. The page shows the answer as plain text.
 
 ## Layer boundaries
 

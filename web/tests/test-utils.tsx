@@ -61,6 +61,29 @@ export function stubFetch(handler: Handler, me: () => Response = nobody) {
 }
 
 /**
+ * Builds a streaming response like the assistant's.
+ * @param frames - the data lines, each sent as one frame
+ * @param opts.hold - when given, the stream stays open after the frames until it resolves
+ * @param opts.after - frames sent after the hold; the stream closes after them
+ * @returns a Response whose body is a stream
+ */
+export function streamReply(frames: string[], opts: { hold?: Promise<void>; after?: string[] } = {}) {
+  const encoder = new TextEncoder();
+  const send = (controller: ReadableStreamDefaultController<Uint8Array>, list: string[]) => {
+    for (const frame of list) controller.enqueue(encoder.encode(`${frame}\n\n`));
+  };
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      send(controller, frames);
+      await opts.hold;
+      send(controller, opts.after ?? []);
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+/**
  * Renders App inside StrictMode and a MemoryRouter.
  * MemoryRouter keeps the URL in memory, so each test picks its own start page.
  * @param path - the URL to start at; "/" by default

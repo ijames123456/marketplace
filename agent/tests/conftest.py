@@ -36,6 +36,7 @@ def no_real_key(monkeypatch: pytest.MonkeyPatch) -> None:
         "GEMINI_API_KEY",
         "OLLAMA_BASE_URL",
         "MARKETPLACE_API_URL",
+        "AGENT_ADDR",
     )
     for name in (*(f"ANTHROPIC_{part}" for part in names), *agent):
         monkeypatch.delenv(name, raising=False)

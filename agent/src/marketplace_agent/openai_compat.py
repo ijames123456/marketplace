@@ -5,6 +5,7 @@ responses. This adapter translates both ways, so they do not know which model an
 """
 
 import json
+from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 
@@ -314,8 +315,75 @@ def parse_reply(data: Any) -> SimpleNamespace:
     )
 
 
+class WholeReplyStream:
+    """The part of the SDK's stream manager that assistant.stream_turn uses.
+
+    The reply is requested without streaming and handed over as a single text event, so
+    the chat page shows the answer at once instead of word by word.
+    """
+
+    def __init__(self, client: "ChatClient", kwargs: dict[str, Any]) -> None:
+        """Remember the request. Nothing is sent until the "with" block starts.
+
+        Args:
+            client: sends the request.
+            kwargs: Messages API parameters.
+        """
+        self._client = client
+        self._kwargs = kwargs
+        self._reply: SimpleNamespace | None = None
+
+    def __enter__(self) -> "WholeReplyStream":
+        """Send the request.
+
+        Returns:
+            This object.
+
+        Raises:
+            LLMError: the request failed.
+            InvalidOutputError: the answer cannot be read.
+        """
+        self._reply = self._client.create(**self._kwargs)
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        """Leave the block. There is no connection to close.
+
+        Args:
+            *exc_info: ignored.
+        """
+
+    def __iter__(self) -> Iterator[SimpleNamespace]:
+        """Yield the text of the reply as one event.
+
+        Returns:
+            An iterator of "text" events, empty when the reply holds no text.
+        """
+        blocks = self.get_final_message().content
+        return iter(
+            [
+                SimpleNamespace(type="text", text=block.text)
+                for block in blocks
+                if block.type == "text"
+            ]
+        )
+
+    def get_final_message(self) -> SimpleNamespace:
+        """Return the reply.
+
+        Returns:
+            The same shape create returns.
+
+        Raises:
+            RuntimeError: called outside the "with" block.
+        """
+        if self._reply is None:
+            raise RuntimeError("the stream has not started")
+        return self._reply
+
+
 class ChatClient:
-    """A client with the same `beta.messages.create` surface as the Anthropic SDK."""
+    """A client with the same `beta.messages` surface as the Anthropic SDK."""
 
     def __init__(
         self,
@@ -339,6 +407,17 @@ class ChatClient:
         self._http = http or httpx2.Client(timeout=TIMEOUT, follow_redirects=False)
         # So call sites can keep writing client.beta.messages.
         self.beta = SimpleNamespace(messages=self)
+
+    def stream(self, **kwargs: Any) -> WholeReplyStream:
+        """Prepare a request in the shape of the SDK's stream manager.
+
+        Args:
+            **kwargs: Messages API parameters.
+
+        Returns:
+            A context manager that sends the request when entered.
+        """
+        return WholeReplyStream(self, kwargs)
 
     def create(self, **kwargs: Any) -> SimpleNamespace:
         """Send one request.

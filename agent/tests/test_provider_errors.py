@@ -187,6 +187,36 @@ def test_undecodable_answers_raise_invalid_output(body: bytes) -> None:
     assert str(caught.value) == "the model API answer is not JSON"
 
 
+def test_stream_gives_the_whole_text_as_one_event() -> None:
+    """The chat page loop needs stream(); a free provider answers in one piece."""
+    body = completion({"content": "สวัสดี"})
+    http = httpx2.Client(transport=httpx2.MockTransport(lambda r: httpx2.Response(200, json=body)))
+    messages = ChatClient("https://x.test/v1", "k", http).beta.messages
+
+    with messages.stream(model="m", max_tokens=1, system="s", messages=[]) as stream:
+        events = list(stream)
+        final = stream.get_final_message()
+
+    assert [(e.type, e.text) for e in events] == [("text", "สวัสดี")]
+    assert final.stop_reason == "end_turn"
+
+
+def test_stream_sends_nothing_before_the_with_block() -> None:
+    """A stream that is never entered makes no request and has no reply."""
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(500)
+
+    http = httpx2.Client(transport=httpx2.MockTransport(handler))
+    stream = ChatClient("https://x.test/v1", "k", http).stream(model="m")
+
+    with pytest.raises(RuntimeError):
+        stream.get_final_message()
+    assert seen == []
+
+
 def test_non_json_answer_raises_invalid_output() -> None:
     """A 200 with a body that is not JSON is reported, not raised raw."""
     http = httpx2.Client(

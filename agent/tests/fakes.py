@@ -50,6 +50,68 @@ def response(text: str, stop_reason: str = "end_turn") -> SimpleNamespace:
     )
 
 
+def stream_events(block: SimpleNamespace) -> list[SimpleNamespace]:
+    """Build the stream events of one content block.
+
+    Args:
+        block: a content block of a prepared reply.
+
+    Returns:
+        A start event, then for a text block one delta per 3 characters,
+        so that Thai words arrive in pieces.
+    """
+    start = SimpleNamespace(type="content_block_start", content_block=block)
+    if block.type != "text":
+        return [start]
+    pieces = [block.text[i : i + 3] for i in range(0, len(block.text), 3)]
+    return [start, *(SimpleNamespace(type="text", text=piece) for piece in pieces)]
+
+
+class FakeStream:
+    """Stands in for the context manager of messages.stream."""
+
+    def __init__(self, reply: SimpleNamespace) -> None:
+        """Remember the reply.
+
+        Args:
+            reply: the finished message.
+        """
+        self.reply = reply
+        self.closed = False
+
+    def __enter__(self) -> "FakeStream":
+        """Open.
+
+        Returns:
+            Itself.
+        """
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        """Close, as the SDK closes its connection.
+
+        Args:
+            *exc: ignored.
+        """
+        self.closed = True
+
+    def __iter__(self):
+        """Yield the events of every block.
+
+        Returns:
+            An iterator of events.
+        """
+        return iter([event for block in self.reply.content for event in stream_events(block)])
+
+    def get_final_message(self) -> SimpleNamespace:
+        """Give the finished message.
+
+        Returns:
+            The prepared reply.
+        """
+        return self.reply
+
+
 class FakeMessages:
     """Returns prepared responses in order and records the requests."""
 
@@ -61,6 +123,7 @@ class FakeMessages:
         """
         self.replies = list(replies)
         self.requests: list[dict[str, Any]] = []
+        self.streams: list[FakeStream] = []
 
     def create(self, **kwargs: Any) -> SimpleNamespace:
         """Record a request.
@@ -73,6 +136,18 @@ class FakeMessages:
         """
         self.requests.append(kwargs)
         return self.replies.pop(0)
+
+    def stream(self, **kwargs: Any) -> FakeStream:
+        """Record a request and stream the next reply.
+
+        Args:
+            **kwargs: Messages API parameters.
+
+        Returns:
+            The stream; it is also kept in self.streams.
+        """
+        self.streams.append(FakeStream(self.create(**kwargs)))
+        return self.streams[-1]
 
 
 P1 = {

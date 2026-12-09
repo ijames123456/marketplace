@@ -41,6 +41,7 @@ const th = {
   cart: "ตะกร้า",
   cartTitle: "ตะกร้าสินค้า",
   cartAuthFailed: "ตรวจสอบการเข้าสู่ระบบไม่ได้",
+  authFailed: "ตรวจสอบการเข้าสู่ระบบไม่ได้",
   logInToSeeCart: "เข้าสู่ระบบเพื่อดูตะกร้า",
   logInToAdd: "เข้าสู่ระบบเพื่อใส่ตะกร้า",
   cartEmpty: "ตะกร้าว่าง",
@@ -73,6 +74,31 @@ const th = {
   soldOut: "สินค้าหมด",
 
   darkMode: "โหมดมืด",
+
+  assistant: "ผู้ช่วย",
+  chatTitle: "ผู้ช่วยช้อปปิ้ง",
+  chatQuestion: "ถามหาสินค้า",
+  chatPlaceholder: "เช่น หาหูฟังไม่เกิน 2,000 บาท",
+  chatHint: "ผู้ช่วยตอบทีละคำถาม ไม่จำคำถามก่อนหน้า และอาจผิดพลาดได้ ตรวจราคาที่หน้าสินค้าอีกครั้ง",
+  ask: "ถาม",
+  stop: "หยุด",
+  stopped: "หยุดคำตอบแล้ว",
+  logInToChat: "เข้าสู่ระบบเพื่อคุยกับผู้ช่วย",
+  assistantBusy: "ผู้ช่วยกำลังตอบคนอื่นอยู่ ลองใหม่อีกครั้งในอีกสักครู่",
+  chatOneAtATime: "ผู้ช่วยกำลังตอบคำถามก่อนหน้าของคุณอยู่ รอสักครู่แล้วลองใหม่",
+  assistantUnavailable: "ผู้ช่วยยังไม่พร้อมใช้งาน",
+  streamCut: "การเชื่อมต่อขาดก่อนตอบเสร็จ",
+  toolNames: { search_products: "ค้นสินค้า", get_product: "ดูข้อมูลสินค้า", unknown: "เรียกเครื่องมือ" },
+  toolFailed: (label: string) => `${label}ไม่สำเร็จ`,
+  chatErrors: {
+    refused: "ผู้ช่วยปฏิเสธที่จะตอบคำถามนี้",
+    truncated: "คำตอบยาวเกินไปและถูกตัด",
+    loop_limit: "ผู้ช่วยค้นหลายรอบแล้วยังตอบไม่ได้",
+    bad_answer: "ผู้ช่วยตอบในรูปแบบที่ใช้ไม่ได้",
+    model_error: "เชื่อมต่อโมเดลไม่ได้ในขณะนี้",
+    not_configured: "ยังไม่ได้ตั้งค่า ANTHROPIC_API_KEY ให้ผู้ช่วย",
+    internal: "ผู้ช่วยขัดข้อง",
+  },
 };
 
 /** The shape every language must have. */
@@ -115,6 +141,7 @@ const en: Messages = {
   cart: "Cart",
   cartTitle: "Shopping cart",
   cartAuthFailed: "Your login could not be checked",
+  authFailed: "Your login could not be checked",
   logInToSeeCart: "Log in to see your cart",
   logInToAdd: "Log in to add to your cart",
   cartEmpty: "Your cart is empty",
@@ -147,6 +174,32 @@ const en: Messages = {
   soldOut: "Out of stock",
 
   darkMode: "Dark mode",
+
+  assistant: "Assistant",
+  chatTitle: "Shopping assistant",
+  chatQuestion: "Ask about products",
+  chatPlaceholder: "For example: headphones under 2,000 baht",
+  chatHint:
+    "The assistant answers one question at a time, does not remember earlier ones, and can be wrong. Check prices on the product page.",
+  ask: "Ask",
+  stop: "Stop",
+  stopped: "Answer stopped",
+  logInToChat: "Log in to talk to the assistant",
+  assistantBusy: "The assistant is answering someone else. Try again in a moment.",
+  chatOneAtATime: "The assistant is still answering your earlier question. Wait a moment and try again.",
+  assistantUnavailable: "The assistant is not available",
+  streamCut: "The connection broke before the answer was complete",
+  toolNames: { search_products: "Product search", get_product: "Product lookup", unknown: "Tool call" },
+  toolFailed: (label) => `${label} failed`,
+  chatErrors: {
+    refused: "The assistant declined to answer this question",
+    truncated: "The answer was too long and was cut off",
+    loop_limit: "The assistant searched several times and still could not answer",
+    bad_answer: "The assistant answered in a form that cannot be used",
+    model_error: "The model cannot be reached right now",
+    not_configured: "ANTHROPIC_API_KEY is not set for the assistant",
+    internal: "The assistant failed",
+  },
 };
 
 /** The messages of each supported language. */
