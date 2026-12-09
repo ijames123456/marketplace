@@ -183,6 +183,99 @@ def test_retry_after_above_the_limit_means_give_up() -> None:
     assert flaky.enter_calls == 1
 
 
+def lower(low: float, high: float) -> float:
+    """Stand in for random.uniform: the luckiest case, zero jitter.
+
+    Args:
+        low: the bound.
+        high: ignored.
+
+    Returns:
+        low.
+    """
+    return low
+
+
+def test_a_429_without_retry_after_waits_the_floor_plus_jitter() -> None:
+    """Gemini sends no hint: even with no jitter the wait is the floor, not a blink."""
+    clock = FakeClock()
+    flaky = FlakyMessages([status_error(429)], FakeMessages(response("ok")))
+    messages = RetryingMessages(flaky, POLICY, clock=clock, sleep=clock.sleep, rand=lower)
+    messages.create(model="m")
+    assert clock.sleeps == [POLICY.rate_limit_floor]
+    # Worst jitter after the first failure is base (1 s): the floor stays underneath it.
+    assert (
+        next_delay(status_error(429), 0, 0.0, POLICY, clock, upper) == POLICY.rate_limit_floor + 1
+    )
+
+
+def test_the_floor_is_only_for_a_429_without_a_hint() -> None:
+    """A 503 keeps the plain backoff; Retry-After is trusted, below the floor or above it."""
+    floor = POLICY.rate_limit_floor
+    assert next_delay(status_error(503), 0, 0.0, POLICY, FakeClock(), lower) == 0.0
+    assert next_delay(status_error(429), 0, 0.0, POLICY, FakeClock(), lower) == floor
+    assert next_delay(status_error(429, "1"), 0, 0.0, POLICY, FakeClock(), lower) == 1.0
+    assert next_delay(status_error(429, "9"), 0, 0.0, POLICY, FakeClock(), lower) == 9.0
+
+
+def test_the_adapter_429_gets_the_floor_too() -> None:
+    """Gemini's 429 arrives as LLMError, not as an SDK error; the floor applies to it."""
+    floor = POLICY.rate_limit_floor
+    assert next_delay(LLMError("x", 429), 0, 0.0, POLICY, FakeClock(), lower) == floor
+    assert next_delay(LLMError("x", 429, 2.0), 0, 0.0, POLICY, FakeClock(), lower) == 2.0
+    assert next_delay(LLMError("x", 503), 0, 0.0, POLICY, FakeClock(), lower) == 0.0
+
+
+def test_three_tries_with_floor_waits_fit_the_deadline() -> None:
+    """The defaults, worst jitter, calls of 1 s each: all three tries run."""
+    clock = FakeClock()
+    policy = RetryPolicy()
+    messages = RetryingMessages(None, policy, clock=clock, sleep=clock.sleep, rand=upper)
+    calls: list[int] = []
+
+    def send() -> str:
+        """Take 1 s, then fail twice with a 429 and succeed the third time.
+
+        Returns:
+            "ok" on the third call.
+
+        Raises:
+            Exception: a 429 without a hint on the first two calls.
+        """
+        calls.append(1)
+        clock.now += 1.0
+        if len(calls) < 3:
+            raise status_error(429)
+        return "ok"
+
+    assert messages.attempt(send) == "ok"
+    # 1 + 6 + 1 + 7 + 1 = 16 s, inside the 20 s deadline: all three tries ran.
+    assert clock.sleeps == [6.0, 7.0]
+    assert clock.now == 16.0
+
+
+def test_a_slow_call_can_use_up_the_deadline_before_the_third_try() -> None:
+    """With calls of 4 s the second wait would end at 4+6+4+7 = 21 s > 20 s: no third try."""
+    clock = FakeClock()
+    messages = RetryingMessages(None, RetryPolicy(), clock=clock, sleep=clock.sleep, rand=upper)
+    calls: list[int] = []
+
+    def send() -> str:
+        """Take 4 s and fail with a 429 without a hint.
+
+        Raises:
+            Exception: always.
+        """
+        calls.append(1)
+        clock.now += 4.0
+        raise status_error(429)
+
+    with pytest.raises(anthropic.APIStatusError):
+        messages.attempt(send)
+    assert len(calls) == 2
+    assert clock.sleeps == [6.0]
+
+
 def test_the_deadline_stops_the_retries() -> None:
     """A wait that would end after the deadline is not started."""
     clock = FakeClock()
@@ -284,6 +377,32 @@ def test_a_gone_browser_stops_the_retries() -> None:
     with pytest.raises(ClientGone):
         messages.create(model="m")
     assert clock.sleeps == []
+    assert flaky.enter_calls == 1
+
+
+def test_the_browser_is_checked_again_after_the_wait() -> None:
+    """A browser that leaves during a long wait is noticed before the next paid request."""
+    clock = FakeClock()
+    seen: list[float] = []
+
+    def browser_leaves_while_waiting(delay: float) -> None:
+        """Accept the notice before the wait, refuse the one after it.
+
+        Args:
+            delay: the wait before the sleep; 0.0 after it.
+
+        Raises:
+            ClientGone: on the notice after the sleep.
+        """
+        seen.append(delay)
+        if len(seen) == 2:
+            raise ClientGone
+
+    messages, flaky = make([status_error(429)] * 2, clock, on_retry=browser_leaves_while_waiting)
+    with pytest.raises(ClientGone):
+        messages.create(model="m")
+    assert seen == [6.0, 0.0]
+    assert clock.sleeps == [6.0]
     assert flaky.enter_calls == 1
 
 
