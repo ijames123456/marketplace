@@ -1,6 +1,6 @@
 // Who is logged in, shared with every component. Vue would use provide/inject
 // or a Pinia store; React's built-in way is a context.
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { unlessAborted } from "../shared/abortable";
 import { createSession, deleteSession, fetchMe, type Credentials, type User } from "../api/auth";
 import { CookieNotStoredError } from "./authErrors";
@@ -25,7 +25,7 @@ const AuthContext = createContext<Auth | null>(null);
  * @param props.children - the part of the app that needs the user
  * @returns the context provider
  */
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0); // changing it runs the effect again
 
@@ -50,12 +50,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * @throws ApiError when the login is refused, CookieNotStoredError when the
    * login worked but the next request carries no session
    */
-  async function logIn(credentials: Credentials) {
+  const logIn = useCallback(async (credentials: Credentials) => {
     await createSession(credentials);
     const next = await confirmedState();
     setState(next);
     if (next.status === "anonymous") throw new CookieNotStoredError();
-  }
+  }, []);
 
   /**
    * Logs out. On failure the state stays: the cookie still works, and showing
@@ -63,21 +63,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * @returns resolves when the state is "anonymous"
    * @throws ApiError or TypeError when the server did not confirm
    */
-  async function logOut() {
+  const logOut = useCallback(async () => {
     await deleteSession();
     setState({ status: "anonymous" });
-  }
+  }, []);
 
   /**
    * Goes back to loading and asks GET /me again.
    * @returns nothing
    */
-  function retry() {
+  const retry = useCallback(() => {
     setState({ status: "loading" });
     setAttempt((n) => n + 1);
-  }
+  }, []);
 
-  return <AuthContext value={{ state, logIn, logOut, retry }}>{children}</AuthContext>;
+  // A new object on every render would re-render every useAuth() caller.
+  const value = useMemo(() => ({ state, logIn, logOut, retry }), [state, logIn, logOut, retry]);
+
+  return <AuthContext value={value}>{children}</AuthContext>;
 }
 
 /**

@@ -84,7 +84,9 @@ function apply(next: Preferences) {
  */
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /**
