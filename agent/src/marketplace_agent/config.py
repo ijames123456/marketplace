@@ -5,6 +5,15 @@ from dataclasses import dataclass
 
 # The cheaper choice is AGENT_MODEL=claude-haiku-5-5.
 DEFAULT_MODEL = "claude-opus-5-5"
+# "ollama" and "gemini" are the free ways to run the agent; "anthropic" is the default.
+PROVIDERS = ("anthropic", "ollama", "gemini")
+# Models that can call tools. Override with AGENT_MODEL.
+DEFAULT_MODELS = {
+    "anthropic": DEFAULT_MODEL,
+    "ollama": "qwen3:8b",
+    # gemini-2.5-flash answers 404 for new keys; Google names this one as its replacement.
+    "gemini": "gemini-3.5-flash-lite",
+}
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 # Thinking cannot be turned off on the default model and counts toward this limit.
 MAX_TOKENS = 16000
@@ -28,14 +37,16 @@ class Settings:
     """How to call the model.
 
     Attributes:
-        model: Claude model ID.
+        model: model ID for the provider.
         effort: how much the model may spend on thinking.
         use_fallbacks: let the API retry a refused request on another model.
+        provider: who runs the model: one of PROVIDERS.
     """
 
     model: str
     effort: str
     use_fallbacks: bool
+    provider: str = "anthropic"
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
@@ -48,19 +59,24 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         The settings, with defaults for empty or missing variables.
 
     Raises:
-        ValueError: AGENT_EFFORT is not a known level.
+        ValueError: AGENT_EFFORT or AGENT_PROVIDER is not a known value.
     """
     effort = env.get("AGENT_EFFORT") or "medium"
     # Fail here: a typo would otherwise surface as a 400 from a billed API.
     if effort not in EFFORT_LEVELS:
         raise ValueError(f"AGENT_EFFORT must be one of {', '.join(EFFORT_LEVELS)}")
-    model = env.get("AGENT_MODEL") or DEFAULT_MODEL
+    provider = env.get("AGENT_PROVIDER") or "anthropic"
+    if provider not in PROVIDERS:
+        raise ValueError(f"AGENT_PROVIDER must be one of {', '.join(PROVIDERS)}")
+    model = env.get("AGENT_MODEL") or DEFAULT_MODELS[provider]
     # "default" fallbacks do nothing on Haiku, and the docs advise against sending them.
-    wanted = env.get("AGENT_FALLBACKS") != "off"
+    # Only Anthropic has server-side fallbacks at all.
+    wanted = provider == "anthropic" and env.get("AGENT_FALLBACKS") != "off"
     return Settings(
         model=model,
         effort=effort,
         use_fallbacks=wanted and not model.startswith("claude-haiku"),
+        provider=provider,
     )
 
 

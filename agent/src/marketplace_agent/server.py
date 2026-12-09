@@ -47,6 +47,7 @@ from marketplace_agent.config import (
     load_settings,
 )
 from marketplace_agent.extract import MessagesAPI, check_input
+from marketplace_agent.providers import make_client
 from marketplace_agent.session import SessionCheckError, check_session, session_token
 
 logger = logging.getLogger(__name__)
@@ -471,6 +472,20 @@ def make_anthropic_client() -> anthropic.Anthropic:
     )
 
 
+def make_model_client() -> Any:
+    """Build the client for AGENT_PROVIDER.
+
+    Returns:
+        The Anthropic client with the choices above, or the adapter of a free provider.
+
+    Raises:
+        ValueError: the provider is unknown or its credentials are missing.
+    """
+    if (os.environ.get("AGENT_PROVIDER") or "anthropic") == "anthropic":
+        return make_anthropic_client()
+    return make_client(os.environ)
+
+
 def serve(server: ChatServer) -> None:
     """Run until Ctrl+C.
 
@@ -485,11 +500,11 @@ def serve(server: ChatServer) -> None:
         server.server_close()
 
 
-def main(make_client: Callable[[], Any] = make_anthropic_client) -> int:
+def main(make_model: Callable[[], Any] = make_model_client) -> int:
     """Entry point.
 
     Args:
-        make_client: builds the Anthropic client.
+        make_model: builds the model client for AGENT_PROVIDER.
 
     Returns:
         The process exit code.
@@ -499,11 +514,12 @@ def main(make_client: Callable[[], Any] = make_anthropic_client) -> int:
         settings = load_settings(os.environ)
         api_url = load_api_url(os.environ)
         address = load_agent_addr(os.environ)
+        model = make_model()
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
     with make_http_client(api_url) as tools_http, make_http_client(api_url) as auth_http:
-        deps = ChatDeps(make_client().beta.messages, tools_http, auth_http, settings)
+        deps = ChatDeps(model.beta.messages, tools_http, auth_http, settings)
         server = ChatServer(address, deps)
         logger.info("agent listening on %s:%d", *address)
         serve(server)

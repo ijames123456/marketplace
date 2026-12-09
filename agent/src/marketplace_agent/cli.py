@@ -12,6 +12,8 @@ import anthropic
 
 from marketplace_agent.config import load_settings
 from marketplace_agent.extract import ExtractionError, extract_plan
+from marketplace_agent.openai_compat import LLMError
+from marketplace_agent.providers import make_client as make_default_client
 from marketplace_agent.query import SearchPlan, to_query_params
 
 
@@ -40,6 +42,9 @@ def failure_message(error: Exception) -> str:
     Raises:
         TypeError: the error is a bug in this program, not missing credentials.
     """
+    if isinstance(error, LLMError):
+        # Fixed text made by this program ("model API returned 404"): it holds no body.
+        return f"request failed: {error}"
     if not isinstance(error, TypeError):
         # Only the class name: API error bodies can quote the request.
         return f"request failed: {type(error).__name__}"
@@ -64,7 +69,7 @@ def run(text: str, make_client: Callable[[], Any]) -> int:
 
     Args:
         text: what the shopper typed.
-        make_client: builds the Anthropic client.
+        make_client: builds the model client.
 
     Returns:
         0 on success, 1 on an error, 2 when the text is not a product search.
@@ -86,13 +91,14 @@ def run(text: str, make_client: Callable[[], Any]) -> int:
 
 
 def main(
-    argv: list[str] | None = None, make_client: Callable[[], Any] = anthropic.Anthropic
+    argv: list[str] | None = None,
+    make_client: Callable[[], Any] = make_default_client,
 ) -> int:
     """Entry point.
 
     Args:
         argv: arguments without the program name; defaults to sys.argv.
-        make_client: builds the client. The SDK reads the key from the environment.
+        make_client: builds the client for AGENT_PROVIDER. Keys come from the environment.
 
     Returns:
         The process exit code.

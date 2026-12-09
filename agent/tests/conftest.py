@@ -28,6 +28,15 @@ def no_real_key(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch: pytest's environment patcher.
     """
     names = ("API_KEY", "AUTH_TOKEN", "PROFILE", "BASE_URL", "LOG")
-    agent = ("AGENT_MODEL", "AGENT_EFFORT", "AGENT_FALLBACKS", "MARKETPLACE_API_URL", "AGENT_ADDR")
+    agent = (
+        "AGENT_MODEL",
+        "AGENT_EFFORT",
+        "AGENT_FALLBACKS",
+        "AGENT_PROVIDER",
+        "GEMINI_API_KEY",
+        "OLLAMA_BASE_URL",
+        "MARKETPLACE_API_URL",
+        "AGENT_ADDR",
+    )
     for name in (*(f"ANTHROPIC_{part}" for part in names), *agent):
         monkeypatch.delenv(name, raising=False)

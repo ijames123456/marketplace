@@ -108,6 +108,15 @@ uv run python -m marketplace_agent.ask "หาหูฟังไม่เกิ�
 
 `AGENT_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is cheaper), `AGENT_EFFORT` and `AGENT_FALLBACKS=off` are optional.
 
+### Free providers
+
+`AGENT_PROVIDER` picks who runs the model: `anthropic` (default), `ollama` or `gemini`. Both free ones speak the OpenAI chat format; `openai_compat.py` translates to and from it, so the rest of `agent/` is unchanged.
+
+- **Ollama** (local, no key): install it, run `ollama pull qwen3:8b`, then `AGENT_PROVIDER=ollama`. `OLLAMA_BASE_URL` defaults to `http://localhost:11434/v1`. Use a model that supports tools; small models call tools and write Thai less reliably.
+- **Gemini** (free tier, rate limited): make a key at <https://aistudio.google.com/apikey>, then `AGENT_PROVIDER=gemini` and `GEMINI_API_KEY`. The default model is `gemini-3.5-flash-lite`; Google retires models quickly, so set `AGENT_MODEL` if you get a 404.
+
+`AGENT_EFFORT` and `AGENT_FALLBACKS` do nothing for these two. Free tiers may use your prompts for training, so send no private text.
+
 ### Chat page (`/chat`)
 
 `python -m marketplace_agent.server` streams answers as Server-Sent Events from `POST /chat`, for the web page. It listens only on loopback (`AGENT_ADDR`, default `127.0.0.1:8090`), needs a logged-in session (checked with the Go API's `GET /me`), and spends money on every question. The Vite dev server proxies `/agent` to it (`AGENT_URL` overrides the target). `scripts/dev.sh` does not start it.

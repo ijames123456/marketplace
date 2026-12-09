@@ -13,6 +13,7 @@ from marketplace_agent.catalog_api import make_http_client
 from marketplace_agent.cli import failure_message, setup_logging
 from marketplace_agent.config import load_api_url, load_settings
 from marketplace_agent.extract import ExtractionError
+from marketplace_agent.providers import make_client as make_default_client
 
 HttpFactory = Callable[[str], httpx2.Client]
 
@@ -22,7 +23,7 @@ def run(text: str, make_client: Callable[[], Any], make_http: HttpFactory) -> in
 
     Args:
         text: what the shopper typed.
-        make_client: builds the Anthropic client.
+        make_client: builds the model client.
         make_http: builds the marketplace API client from its URL.
 
     Returns:
@@ -44,14 +45,14 @@ def run(text: str, make_client: Callable[[], Any], make_http: HttpFactory) -> in
 
 def main(
     argv: list[str] | None = None,
-    make_client: Callable[[], Any] = anthropic.Anthropic,
+    make_client: Callable[[], Any] = make_default_client,
     make_http: HttpFactory = make_http_client,
 ) -> int:
     """Entry point.
 
     Args:
         argv: arguments without the program name; defaults to sys.argv.
-        make_client: builds the Anthropic client.
+        make_client: builds the client for AGENT_PROVIDER.
         make_http: builds the marketplace API client.
 
     Returns:
