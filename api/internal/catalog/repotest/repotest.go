@@ -185,6 +185,7 @@ func testSearchByPrice(t *testing.T, newRepo Factory) {
 		{"applied before the limit", catalog.SearchParams{MaxPrice: 50000, Limit: 1}, []string{"p2"}},
 		{"applied after the cursor", catalog.SearchParams{MaxPrice: 50000, AfterID: "p2", Limit: 1}, []string{"p4"}},
 		{"combines with query and stock", catalog.SearchParams{Query: "headphones", MaxPrice: 200000, InStockOnly: true, Limit: 10}, []string{"p1"}},
+		{"excludes a match above the bound", catalog.SearchParams{Query: "headphones", MaxPrice: 150000, InStockOnly: true, Limit: 10}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { runPriceCase(t, repo, tc) })

@@ -20,7 +20,7 @@ last_verified: 2026-12-09
 |---|---|
 | Go: gofmt, vet, golangci-lint, test | ✅ |
 | Go: integration `-count=10` และ `-race -count=3` (docker + PostgreSQL ชั่วคราว) | ✅ |
-| agent: ruff, pytest (77 ผ่าน, 1 skip) | ✅ |
+| agent: ruff, pytest (79 ผ่าน, 1 skip) | ✅ |
 | `search_tool` กับ Go API จริง (memory store) และ curl ตัวกรองราคา | ✅ |
 | เรียก Claude API จริง (model เลือก tool, คำตอบภาษาไทย) | ⏭️ ไม่ได้ทดสอบ (ไม่มี credential) |
 
@@ -77,7 +77,7 @@ uv run python -m marketplace_agent.ask "หาหูฟังไม่เกิ�
 Messages API ไม่จำบทสนทนา ทุกรอบต้องส่ง `messages` ทั้งหมดใหม่:
 
 1. `user`: คำถาม
-2. `assistant`: `response.content` **ทั้งก้อนไม่แก้** รวม thinking block
+2. `assistant`: `response.content` **ทั้งก้อนไม่แก้** รวม thinking block (เมื่อเปิด fallbacks อาจมี block จาก model อื่นปนมา ยังไม่ได้ลองว่า API จริงรับกลับหรือไม่ ถ้าได้ 400 ให้ตั้ง `AGENT_FALLBACKS=off`)
 3. `user`: `tool_result` **ทุกอันในข้อความเดียว** จับคู่ด้วย `tool_use_id`
 
 SDK มี `tool_runner` ที่วน loop ให้ แต่บทนี้เขียนเองเพื่อให้เห็นขั้นตรวจและขีดจำกัด
@@ -141,6 +141,8 @@ bug ในโค้ด (เช่น `AttributeError`) **ไม่จับ** �
 
 `httpx2` เขียน URL เต็มที่ระดับ INFO และ URL มี `q` ที่มาจากข้อความผู้ใช้ โค้ดจึงตั้ง logger นั้นเป็น WARNING `test_nothing_secret_is_logged` ตรวจด้วยข้อความ canary
 
+SDK ของ Anthropic เองก็ log เนื้อหา request ได้ถ้าตั้ง `ANTHROPIC_LOG=debug` คำสั่ง `ask` และ `cli` จึงกด logger `anthropic` และ `httpx2` ไว้ที่ WARNING (`setup_logging`)
+
 ## 12. Common Mistakes
 
 - `raise` เมื่อ tool ล้ม แทนที่จะส่ง `is_error`
@@ -175,7 +177,7 @@ model ขอหน้า 2 ไม่ได้; ยังไม่ stream (บท
 
 1. model ส่งได้แค่ข้อความ และข้อความนั้นไม่น่าเชื่อถือ โค้ดจึงคุมว่าเรียกอะไร ที่ไหน ด้วยค่าอะไร
 2. ความล้มเหลวของ API เป็นเหตุการณ์ปกติ model ควรรู้และบอกผู้ใช้หรือลองใหม่
-3. API ปฏิเสธ request ถัดไป (400) เพราะ `tool_use` ทุกอันต้องมีคู่
+3. API ปฏิเสธ request ถัดไป (400) เพราะ `tool_use` ทุกอันต้องมีคู่ (ตามเอกสาร ยังไม่ได้ลองจริง)
 4. `for` ที่มีเพดาน 4 รอบ, `tool_choice: none` รอบสุดท้าย และ `LoopLimitError` ถ้ายังขออีก
 5. ช่วย: read-only, system prompt, ไม่ส่ง description ไม่ช่วย: ชื่อยังไปถึง model และคำตอบไม่ถูกตรวจ
 6. กรองหลัง `LIMIT` ได้หน้าขาด และ adapter อื่น (web, MCP) จะได้ใช้ด้วย

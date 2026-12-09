@@ -49,6 +49,16 @@ def failure_message(error: Exception) -> str:
     return "no Anthropic credentials found; set ANTHROPIC_API_KEY"
 
 
+def setup_logging() -> None:
+    """Show this program's cost lines and nothing that could quote the request."""
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    logging.getLogger("marketplace_agent").setLevel(logging.INFO)
+    # ANTHROPIC_LOG makes the SDK log request bodies and URLs. It sets the levels when
+    # anthropic is imported, so overriding them here, after the imports, wins.
+    for name in ("anthropic", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def run(text: str, make_client: Callable[[], Any]) -> int:
     """Extract and print one search.
 
@@ -94,8 +104,7 @@ def main(
     if len(args) != 1:
         print('usage: python -m marketplace_agent.cli "<คำขอ>"', file=sys.stderr)
         return 1
-    logging.basicConfig(level=logging.WARNING, format="%(message)s")
-    logging.getLogger("marketplace_agent").setLevel(logging.INFO)
+    setup_logging()
     return run(args[0], make_client)
 
 

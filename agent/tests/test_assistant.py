@@ -38,6 +38,7 @@ def test_search_then_answer() -> None:
     assert model_turn["content"] == first.content
     assert [block["tool_use_id"] for block in results["content"]] == ["a", "b"]
     assert "1,890.00" in results["content"][0]["content"]
+    assert "noise cancelling" not in results["content"][0]["content"]  # the description
     assert [request.method for request in seen] == ["GET", "GET"]
     assert all(request.url.params["max_price_satang"] == "200000" for request in seen)
 
@@ -130,6 +131,7 @@ def test_get_product() -> None:
     result = run_tool(call_of("get_product", {"id": "p1"}), http)
     assert json.loads(result["content"])["price_baht"] == "1,890.00"
     assert seen[0].url.path == "/products/p1"
+    assert "description" not in json.loads(result["content"])
 
 
 @pytest.mark.parametrize("bad", ["../cart", "p1?x=1", "a/b", "", "p" * 65])
@@ -276,6 +278,22 @@ def test_command_rejects_a_bad_api_url(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     monkeypatch.setenv("MARKETPLACE_API_URL", "ftp://example.test")
     assert main(["x"], lambda: client_with(), make_http_client) == 1
+
+
+def test_http_client_does_not_follow_redirects() -> None:
+    """A redirect must not send the query to another host."""
+    with make_http_client("https://api.test") as http:
+        assert http.follow_redirects is False
+
+
+def test_sdk_debug_logging_is_overridden() -> None:
+    """ANTHROPIC_LOG=debug must not make the SDK or HTTP library log the request."""
+    for name in ("anthropic", "httpx2"):
+        logging.getLogger(name).setLevel(logging.DEBUG)
+    client = client_with(response("ok"))
+    main(["x"], lambda: client, lambda url: catalog(raise_timeout)[0])
+    assert not logging.getLogger("anthropic").isEnabledFor(logging.DEBUG)
+    assert not logging.getLogger("httpx2").isEnabledFor(logging.INFO)
 
 
 def test_api_url_default_and_trailing_slash() -> None:

@@ -168,7 +168,7 @@ func assertSearchRejects(t *testing.T, svc *Service, in SearchInput, field strin
 	t.Helper()
 	_, err := svc.SearchProducts(context.Background(), in)
 	var invalid *ValidationError
-	if !errors.As(err, &invalid) || invalid.Fields[0].Field != field {
+	if !errors.As(err, &invalid) || len(invalid.Fields) == 0 || invalid.Fields[0].Field != field {
 		t.Errorf("error = %v, want a ValidationError on %q", err, field)
 	}
 }

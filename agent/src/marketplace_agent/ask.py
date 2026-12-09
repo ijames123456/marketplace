@@ -1,6 +1,5 @@
 """Command line: python -m marketplace_agent.ask "หาหูฟังไม่เกิน 2,000 บาท"."""
 
-import logging
 import os
 import sys
 from collections.abc import Callable
@@ -11,7 +10,7 @@ import httpx2
 
 from marketplace_agent.assistant import answer
 from marketplace_agent.catalog_api import make_http_client
-from marketplace_agent.cli import failure_message
+from marketplace_agent.cli import failure_message, setup_logging
 from marketplace_agent.config import load_api_url, load_settings
 from marketplace_agent.extract import ExtractionError
 
@@ -65,8 +64,7 @@ def main(
     if len(args) != 1:
         print('usage: python -m marketplace_agent.ask "<คำถาม>"', file=sys.stderr)
         return 1
-    logging.basicConfig(level=logging.WARNING, format="%(message)s")
-    logging.getLogger("marketplace_agent").setLevel(logging.INFO)
+    setup_logging()
     return run(args[0], make_client, make_http)
 
 

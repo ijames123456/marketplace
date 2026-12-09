@@ -97,6 +97,7 @@ func TestListPaginationBadInput(t *testing.T) {
 		{"price not a number", "/products?max_price_satang=abc", 400, ""},
 		{"price zero", "/products?max_price_satang=0", 422, "max_price_satang"},
 		{"price above any product", "/products?min_price_satang=100000001", 422, "min_price_satang"},
+		{"maximum above any product", "/products?max_price_satang=100000001", 422, "max_price_satang"},
 		{"empty price range", "/products?min_price_satang=200000&max_price_satang=100000", 422, "min_price_satang"},
 		{"cursor not base64", "/products?cursor=!!!", 400, ""},
 		{"cursor decodes to nothing", "/products?cursor=", 200, ""}, // empty = first page
