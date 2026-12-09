@@ -613,46 +613,81 @@ def test_a_browser_that_stays_gets_the_retry() -> None:
     assert messages.enter_calls == 2
 
 
+@contextmanager
+def tcp_pair() -> Iterator[tuple[socket.socket, socket.socket]]:
+    """Connect two sockets over loopback TCP, as the browser and the server are.
+
+    socket.socketpair() is not used: on Linux it is AF_UNIX, where a linger close is a plain
+    end-of-file, so the reset path of peer_left would never run in CI.
+
+    Yields:
+        The server's end and the browser's end.
+    """
+    listener = socket.create_server(("127.0.0.1", 0))
+    browser = socket.create_connection(listener.getsockname(), timeout=5)
+    listener.settimeout(5)
+    mine, _ = listener.accept()
+    listener.close()
+    try:
+        yield mine, browser
+    finally:
+        mine.close()
+        browser.close()
+
+
 def test_peer_left_sees_what_a_write_cannot() -> None:
     """Open and silent is not gone; a pending byte is not consumed; a close is."""
-    mine, theirs = socket.socketpair()
-    try:
+    with tcp_pair() as (mine, theirs):
         assert peer_left(mine) is False
         theirs.sendall(b"x")
-        # On Windows a socketpair runs over TCP: the byte may still be on its way, and the
-        # "not consumed" check below would pass without proving anything. Wait for it.
-        mine.settimeout(5)
+        # The byte may still be on its way, and the "not consumed" check below would pass
+        # without proving anything. Wait for it.
         assert select.select([mine], [], [], 5)[0]
         assert peer_left(mine) is False
+        mine.settimeout(5)
         assert mine.recv(1) == b"x"
         theirs.close()
         assert select.select([mine], [], [], 5)[0]
         assert peer_left(mine) is True
         assert peer_left(mine) is True
-    finally:
-        mine.close()
 
 
 def test_peer_left_sees_a_reset() -> None:
     """A reset (linger 0 close) is gone too; recv raises there, and that is not a crash."""
-    mine, theirs = socket.socketpair()
-    try:
+    with tcp_pair() as (mine, theirs):
         # The struct is two shorts on Windows and two ints elsewhere.
         layout = "HH" if os.name == "nt" else "ii"
         theirs.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack(layout, 1, 0))
         theirs.close()
         assert select.select([mine], [], [], 5)[0]
         assert peer_left(mine) is True
-    finally:
-        mine.close()
 
 
 def test_peer_left_on_a_closed_socket() -> None:
     """Our own closed socket has descriptor -1 and raises; that counts as gone, not a crash."""
-    mine, theirs = socket.socketpair()
-    theirs.close()
-    mine.close()
-    assert peer_left(mine) is True
+    with tcp_pair() as (mine, _):
+        mine.close()
+        assert peer_left(mine) is True
+
+
+def test_peer_left_cannot_look_without_a_descriptor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Out of descriptors, the selector cannot even open: that is not proof the browser left.
+
+    Args:
+        monkeypatch: replaces the selector class for this test.
+    """
+
+    def out_of_descriptors() -> None:
+        """Fail as the OS does when no file descriptor is left.
+
+        Raises:
+            OSError: always.
+        """
+        raise OSError(24, "Too many open files")
+
+    monkeypatch.setattr(chat_server.selectors, "DefaultSelector", out_of_descriptors)
+    with tcp_pair() as (mine, _):
+        assert peer_left(mine) is False
 
 
 def test_a_permanent_failure_is_not_retried() -> None:

@@ -550,14 +550,18 @@ def test_the_adapter_reads_the_hint_from_a_gemini_429_body() -> None:
     assert transient(caught.value) == Transient(429, 5.0)
 
 
-def test_a_huge_hint_is_huge_not_missing() -> None:
-    """However many digits, a hint above what we sleep gives up; it never gets the floor."""
-    for digits in ["999999", "9999999", "9" * 400]:
-        hint = parse_retry_delay(gemini_with(digits + "s"))
-        assert hint is not None
-        assert hint > POLICY.max_retry_after
-        error = LLMError("x", 429, hint)
-        assert next_delay(error, 0, 0.0, POLICY, FakeClock(), lower) is None
+@pytest.mark.parametrize("digits", ["999999", "9999999", "9" * 400])
+def test_a_huge_hint_is_huge_not_missing(digits: str) -> None:
+    """However many digits, a hint above what we sleep gives up; it never gets the floor.
+
+    Args:
+        digits: the whole seconds of the hint.
+    """
+    hint = parse_retry_delay(gemini_with(digits + "s"))
+    assert hint is not None
+    assert hint > POLICY.max_retry_after
+    error = LLMError("x", 429, hint)
+    assert next_delay(error, 0, 0.0, POLICY, FakeClock(), lower) is None
 
 
 def test_a_zero_hint_still_waits_the_margin() -> None:

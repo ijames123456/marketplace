@@ -314,10 +314,29 @@ def peer_left(sock: socket.socket) -> bool:
     try:
         # selectors, not select.select: select cannot take a descriptor number of 1024 or
         # more on Linux, and a server with many open connections could reach it.
-        with selectors.DefaultSelector() as selector:
-            selector.register(sock, selectors.EVENT_READ)
-            if not selector.select(timeout=0):
-                return False
+        selector = selectors.DefaultSelector()
+    except OSError:
+        # Out of file descriptors: we cannot look, which is not the same as "gone". A
+        # browser that is still there must not lose its retries because the server is busy.
+        return False
+    with selector:
+        return _read_shows_close(selector, sock)
+
+
+def _read_shows_close(selector: selectors.BaseSelector, sock: socket.socket) -> bool:
+    """Look at the receive side of a socket.
+
+    Args:
+        selector: an open selector to use for the look.
+        sock: the connection of the request.
+
+    Returns:
+        True when the socket shows end-of-file or a reset, or is already closed.
+    """
+    try:
+        selector.register(sock, selectors.EVENT_READ)
+        if not selector.select(timeout=0):
+            return False
         # PEEK leaves any byte in place; b"" is end-of-file.
         return sock.recv(1, socket.MSG_PEEK) == b""
     except (OSError, ValueError):
