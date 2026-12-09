@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from marketplace_agent.money import MAX_PRICE_SATANG, baht_to_satang
+from marketplace_agent.money import MAX_PRICE_SATANG, baht_to_satang, is_zero_amount
 
 MAX_TERMS = 3
 MAX_TERM_CHARS = 100  # the API's limit for q, in characters
@@ -155,12 +155,48 @@ def _to_satang(amount: str | None) -> int | None:
         raise PlanError("bad price") from None
 
 
+def _minimum_to_satang(low: str | None) -> int | None:
+    """Convert an optional lower bound.
+
+    Args:
+        low: baht as text, or None.
+
+    Returns:
+        Satang, or None when there is no lower bound. A zero minimum means "no
+        minimum" (models often write "0" instead of null), and no product costs less.
+
+    Raises:
+        PlanError: the amount is not valid.
+    """
+    if low is not None and is_zero_amount(low):
+        return None
+    return _to_satang(low)
+
+
+def _maximum_to_satang(high: str | None) -> int | None:
+    """Convert an optional upper bound.
+
+    Args:
+        high: baht as text, or None.
+
+    Returns:
+        Satang, or None when there is no upper bound.
+
+    Raises:
+        PlanError: the amount is not valid. A zero gets its own message so the model
+            learns to send null for "no limit".
+    """
+    if high is not None and is_zero_amount(high):
+        raise PlanError("maximum price must be above zero")
+    return _to_satang(high)
+
+
 def price_bounds(low: str | None, high: str | None) -> tuple[int | None, int | None]:
     """Convert and check a baht price range.
 
     Args:
-        low: lower bound in baht, or None.
-        high: upper bound in baht, or None.
+        low: lower bound in baht, or None. Zero counts as no lower bound.
+        high: upper bound in baht, or None. Zero is invalid: nothing costs that little.
 
     Returns:
         (min, max) in satang. A max above any possible price is dropped.
@@ -168,7 +204,7 @@ def price_bounds(low: str | None, high: str | None) -> tuple[int | None, int | N
     Raises:
         PlanError: an amount is invalid, impossible, or the range is empty.
     """
-    minimum, maximum = _to_satang(low), _to_satang(high)
+    minimum, maximum = _minimum_to_satang(low), _maximum_to_satang(high)
     if minimum is not None and minimum > MAX_PRICE_SATANG:
         raise PlanError("minimum price above any product")
     if maximum is not None and maximum > MAX_PRICE_SATANG:

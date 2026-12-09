@@ -45,9 +45,12 @@ SEARCH_TOOL: dict[str, Any] = {
         "required": ["query", "min_price", "max_price", "in_stock_only"],
         "properties": {
             "query": {"type": "string", "description": "One short keyword; empty for any"},
-            "min_price": nullable_string("Lowest price in baht, or null"),
-            "max_price": nullable_string("Highest price in baht, or null"),
-            "in_stock_only": {"type": "boolean"},
+            "min_price": nullable_string("Lowest price in baht; null when the shopper gave none"),
+            "max_price": nullable_string("Highest price in baht; null when the shopper gave none"),
+            "in_stock_only": {
+                "type": "boolean",
+                "description": "true only when the shopper asks for items available now",
+            },
         },
     },
 }

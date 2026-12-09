@@ -8,6 +8,32 @@ MAX_PRICE_SATANG = 100_000_000
 
 # Decimal alone would also accept "1e3" and "Infinity".
 _BAHT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+# The zero case of _BAHT: keep the two in step, so "is zero" never accepts what is not an amount.
+_ZERO = re.compile(r"0+(\.0{1,2})?")
+
+
+def _clean(amount: str) -> str:
+    """Remove what people add around an amount.
+
+    Args:
+        amount: baht as text.
+
+    Returns:
+        The text without surrounding spaces and thousands separators.
+    """
+    return amount.strip().replace(",", "")
+
+
+def is_zero_amount(amount: str) -> bool:
+    """Tell a zero amount, such as "0" or "0.00", from a bad one.
+
+    Args:
+        amount: baht as text.
+
+    Returns:
+        True when the text is a valid amount equal to zero.
+    """
+    return bool(_ZERO.fullmatch(_clean(amount)))
 
 
 def baht_to_satang(amount: str) -> int:
@@ -22,7 +48,7 @@ def baht_to_satang(amount: str) -> int:
     Raises:
         ValueError: the text is not a positive amount with at most two decimals.
     """
-    cleaned = amount.strip().replace(",", "")
+    cleaned = _clean(amount)
     if not _BAHT.fullmatch(cleaned):
         # The text is not echoed: it comes from the user via the model.
         raise ValueError("not a baht amount")

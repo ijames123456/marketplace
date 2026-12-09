@@ -14,9 +14,11 @@ from marketplace_agent.query import (
     PlanError,
     SearchPlan,
     ShoppingQueryDraft,
+    price_bounds,
     to_query_params,
     to_search_plan,
 )
+from marketplace_agent.tools import ToolInputError, search_params
 
 UNSUPPORTED_KEYWORDS = {"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"}
 
@@ -107,6 +109,81 @@ def test_baht_to_satang_rejects(amount: str) -> None:
     """
     with pytest.raises(ValueError):
         baht_to_satang(amount)
+
+
+def test_plan_with_a_zero_minimum_has_no_minimum() -> None:
+    """The CLI path (to_search_plan) agrees with the tool path."""
+    plan = plan_for(min_price="0", max_price="2000")
+
+    assert plan is not None
+    assert (plan.min_price_satang, plan.max_price_satang) == (None, 200000)
+
+
+def test_other_currency_with_a_zero_minimum_keeps_the_note() -> None:
+    """Documents the order: the prices are dropped before the check, so the note stays.
+
+    This does not guard the zero-minimum change, because the zero never reaches it.
+    It does pin that even a refused maximum ("0") is dropped for another currency.
+    """
+    plan = plan_for(currency="OTHER", min_price="0", max_price="0")
+
+    assert plan is not None
+    assert plan.unsupported == (OTHER_CURRENCY_NOTE,)
+
+
+def test_search_params_explain_a_zero_maximum() -> None:
+    """The model reads this message, so it must say what to send instead."""
+    raw = {"query": "x", "min_price": None, "max_price": "0", "in_stock_only": False}
+
+    with pytest.raises(ToolInputError, match="above zero"):
+        search_params(raw)
+
+
+@pytest.mark.parametrize("minimum", ["0", "0.00", " 0 ", "000", "0,0", "0.0", "0,000"])
+def test_zero_minimum_means_no_minimum(minimum: str) -> None:
+    """Gemini writes "0" for "no minimum"; no product costs less, so it is no bound.
+
+    Args:
+        minimum: a zero amount.
+    """
+    assert price_bounds(minimum, "2000") == (None, 200000)
+    assert price_bounds(minimum, None) == (None, None)
+
+
+# "٠" is the Arabic-Indic zero: a switch from [0-9] to \d in money.py would accept it.
+@pytest.mark.parametrize("low", ["-1", "-0", "abc", "0.001", "", "٠", "0.", ".0"])
+def test_bad_minimum_is_still_rejected(low: str) -> None:
+    """Only zero is forgiven.
+
+    Args:
+        low: an amount that is not valid.
+    """
+    with pytest.raises(PlanError):
+        price_bounds(low, None)
+
+
+@pytest.mark.parametrize("high", ["0", "0.00", "0,0"])
+def test_zero_maximum_is_rejected_with_a_hint(high: str) -> None:
+    """A maximum of zero matches nothing, so it is a mistake, not "no limit".
+
+    Args:
+        high: a zero amount.
+    """
+    with pytest.raises(PlanError, match="above zero"):
+        price_bounds(None, high)
+
+
+def test_other_bad_maximum_keeps_the_generic_message() -> None:
+    """Only zero gets the hint."""
+    with pytest.raises(PlanError, match="bad price"):
+        price_bounds(None, "abc")
+
+
+def test_search_params_accept_a_zero_minimum() -> None:
+    """The tool the model calls takes min_price "0" and sends no minimum."""
+    raw = {"query": "x", "min_price": "0", "max_price": "2000", "in_stock_only": False}
+
+    assert search_params(raw) == {"q": "x", "max_price_satang": "200000", "limit": "10"}
 
 
 def test_headphone_plan_and_queries() -> None:
