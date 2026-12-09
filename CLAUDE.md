@@ -46,4 +46,4 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 - No `void` to discard a return value (use a block body). `void` on a promise nobody awaits is fine.
 - Do not pass a possible plain object to `String()`, unless only primitives or Errors can arrive (then suppress it).
 - URLs use `https://`, dummy base URLs in tests included.
-- Suppress only when the fix would be wrong: `NOSONAR <rule id>: reason` on the line Sonar reports (example: `role="list"`, which Safari needs).
+- Suppress only when the fix would be wrong or the warning cannot apply: `NOSONAR <rule id>: reason` on the line Sonar reports (example: `role="list"`, which Safari needs).
