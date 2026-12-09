@@ -166,11 +166,13 @@ def to_chat_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def build_payload(kwargs: dict[str, Any]) -> dict[str, Any]:
+def build_payload(kwargs: dict[str, Any], honors_tool_choice: bool = True) -> dict[str, Any]:
     """Translate the parameters of one Messages API call.
 
     Args:
         kwargs: what assistant.py or extract.py passed to create.
+        honors_tool_choice: the provider obeys tool_choice "none". When it does not
+            (Ollama), the tools are left out instead, so the model cannot ask for one.
 
     Returns:
         The JSON body of a chat completion. effort, betas and fallbacks have no
@@ -181,9 +183,10 @@ def build_payload(kwargs: dict[str, Any]) -> dict[str, Any]:
         "max_tokens": kwargs["max_tokens"],
         "messages": to_chat_messages(kwargs["system"], kwargs["messages"]),
     }
-    if "tools" in kwargs:
+    forbidden = kwargs.get("tool_choice", {}).get("type") == "none"
+    if "tools" in kwargs and not (forbidden and not honors_tool_choice):
         payload["tools"] = to_chat_tools(kwargs["tools"])
-    if kwargs.get("tool_choice", {}).get("type") == "none":
+    if forbidden and honors_tool_choice:
         payload["tool_choice"] = "none"
     wanted = kwargs.get("output_config", {}).get("format")
     if wanted:
@@ -195,7 +198,31 @@ def build_payload(kwargs: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def _tool_use_block(call: dict[str, Any], index: int) -> SimpleNamespace:
+def _arguments(raw: Any) -> dict[str, Any]:
+    """Read the arguments of a tool call.
+
+    Args:
+        raw: a JSON string, or an object that the provider already decoded.
+
+    Returns:
+        The arguments.
+
+    Raises:
+        InvalidOutputError: they are not a JSON object.
+    """
+    if raw is None or raw == "":
+        return {}
+    try:
+        arguments = json.loads(raw) if isinstance(raw, str) else raw
+    except json.JSONDecodeError:
+        # No detail: the arguments hold the model's rendering of user text.
+        raise InvalidOutputError("tool arguments are not JSON") from None
+    if not isinstance(arguments, dict):
+        raise InvalidOutputError("tool arguments are not an object")
+    return arguments
+
+
+def _tool_use_block(call: Any, index: int) -> SimpleNamespace:
     """Translate one tool call of a reply.
 
     Args:
@@ -206,23 +233,52 @@ def _tool_use_block(call: dict[str, Any], index: int) -> SimpleNamespace:
         A tool_use block.
 
     Raises:
-        InvalidOutputError: the arguments are not a JSON object.
+        InvalidOutputError: the call or its arguments have the wrong shape.
     """
-    function = call.get("function") or {}
-    try:
-        arguments = json.loads(function.get("arguments") or "{}")
-    except json.JSONDecodeError:
-        # No detail: the arguments hold the model's rendering of user text.
-        raise InvalidOutputError("tool arguments are not JSON") from None
-    if not isinstance(arguments, dict):
-        raise InvalidOutputError("tool arguments are not an object")
+    function = call.get("function") if isinstance(call, dict) else None
+    if not isinstance(function, dict):
+        raise InvalidOutputError("tool call has the wrong shape")
     return SimpleNamespace(
         type="tool_use",
         id=call.get("id") or f"call_{index}",
-        name=function.get("name", ""),
-        input=arguments,
+        name=str(function.get("name", "")),
+        input=_arguments(function.get("arguments")),
         extra_content=call.get("extra_content"),
     )
+
+
+def _first_message(data: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Find the first choice and its message.
+
+    Args:
+        data: the decoded JSON body.
+
+    Returns:
+        The choice and its message.
+
+    Raises:
+        InvalidOutputError: the body has no usable choice.
+    """
+    choices = data.get("choices") if isinstance(data, dict) else None
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    message = choice.get("message") if isinstance(choice, dict) else None
+    if not isinstance(message, dict):
+        raise InvalidOutputError("the model API answer has no choice")
+    return choice, message
+
+
+def _token_count(usage: Any, key: str) -> int:
+    """Read one token count.
+
+    Args:
+        usage: the usage object, if any.
+        key: the field.
+
+    Returns:
+        The count, or 0 when it is missing or not a whole number.
+    """
+    value = usage.get(key) if isinstance(usage, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 def parse_reply(data: Any) -> SimpleNamespace:
@@ -235,29 +291,25 @@ def parse_reply(data: Any) -> SimpleNamespace:
         An object with model, stop_reason, content and usage, as the callers read them.
 
     Raises:
-        InvalidOutputError: the body has no usable choice.
+        InvalidOutputError: the body does not have the expected shape.
     """
-    try:
-        choice = data["choices"][0]
-        message = choice["message"]
-    except (KeyError, IndexError, TypeError):
-        raise InvalidOutputError("the model API answer has no choice") from None
-    content: list[SimpleNamespace] = []
-    if message.get("content"):
-        content.append(SimpleNamespace(type="text", text=message["content"]))
-    calls = message.get("tool_calls") or []
+    choice, message = _first_message(data)
+    text, calls = message.get("content"), message.get("tool_calls") or []
+    if (text is not None and not isinstance(text, str)) or not isinstance(calls, list):
+        raise InvalidOutputError("the model API answer has the wrong shape")
+    content = [SimpleNamespace(type="text", text=text)] if text else []
     content.extend(_tool_use_block(call, index) for index, call in enumerate(calls))
     # Some providers say "stop" even when the turn asks for tools.
     finish = choice.get("finish_reason")
     stop_reason = "tool_use" if calls else _STOP_REASONS.get(finish, finish)
-    usage = data.get("usage") or {}
+    usage = data.get("usage")
     return SimpleNamespace(
-        model=data.get("model", "unknown"),
+        model=str(data.get("model", "unknown")),
         stop_reason=stop_reason,
         content=content,
         usage=SimpleNamespace(
-            input_tokens=usage.get("prompt_tokens", 0),
-            output_tokens=usage.get("completion_tokens", 0),
+            input_tokens=_token_count(usage, "prompt_tokens"),
+            output_tokens=_token_count(usage, "completion_tokens"),
         ),
     )
 
@@ -265,7 +317,13 @@ def parse_reply(data: Any) -> SimpleNamespace:
 class ChatClient:
     """A client with the same `beta.messages.create` surface as the Anthropic SDK."""
 
-    def __init__(self, base_url: str, api_key: str, http: httpx2.Client | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        http: httpx2.Client | None = None,
+        honors_tool_choice: bool = True,
+    ) -> None:
         """Store the endpoint.
 
         Args:
@@ -273,7 +331,9 @@ class ChatClient:
                 configuration, never from the model.
             api_key: sent as a bearer token. Ollama ignores it.
             http: a client to use instead of a new one (tests pass a mock transport).
+            honors_tool_choice: False for a provider that ignores tool_choice "none".
         """
+        self._honors_tool_choice = honors_tool_choice
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._http = http or httpx2.Client(timeout=TIMEOUT, follow_redirects=False)
@@ -293,12 +353,13 @@ class ChatClient:
             LLMError: the request failed or the status is not 2xx.
             InvalidOutputError: the answer cannot be read.
         """
+        payload = build_payload(kwargs, self._honors_tool_choice)
         try:
-            response = self._http.post(self._url, json=build_payload(kwargs), headers=self._headers)
-        except httpx2.HTTPError as error:
+            response = self._http.post(self._url, json=payload, headers=self._headers)
+        except (httpx2.HTTPError, httpx2.InvalidURL) as error:
             # Only the class name: the message can hold the URL or the request.
             raise LLMError(f"model API unreachable: {type(error).__name__}") from None
-        if response.status_code != httpx2.codes.OK:
+        if not response.is_success:
             raise LLMError(f"model API returned {response.status_code}")
         try:
             return parse_reply(response.json())

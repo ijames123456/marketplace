@@ -26,7 +26,7 @@ class Settings:
     """How to call the model.
 
     Attributes:
-        model: Claude model ID.
+        model: model ID for the provider.
         effort: how much the model may spend on thinking.
         use_fallbacks: let the API retry a refused request on another model.
         provider: who runs the model: one of PROVIDERS.
