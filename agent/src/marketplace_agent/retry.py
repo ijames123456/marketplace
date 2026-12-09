@@ -133,15 +133,52 @@ def next_delay(
         Seconds to wait, or None to give up: not transient, attempts used up, a
         Retry-After that is too long, or a wait that would pass the deadline.
     """
-    details = transient(error)
+    return plan_delay(transient(error), attempt, started, policy, clock, rand)
+
+
+def _server_wait(details: Transient, delay: float, policy: RetryPolicy) -> float | None:
+    """Combine our backoff with what the provider asked for.
+
+    Args:
+        details: the failure.
+        delay: our own backoff wait.
+        policy: the limits.
+
+    Returns:
+        The wait, or None when the provider asks for more than we are willing to sleep.
+    """
+    if details.retry_after is None:
+        return delay
+    if details.retry_after > policy.max_retry_after:
+        return None
+    return max(delay, details.retry_after)
+
+
+def plan_delay(
+    details: Transient | None,
+    attempt: int,
+    started: float,
+    policy: RetryPolicy,
+    clock: Callable[[], float],
+    rand: Callable[[float, float], float],
+) -> float | None:
+    """Like next_delay, for a failure that transient() has already classified.
+
+    Args:
+        details: what transient() returned for the error.
+        attempt: zero-based index of the call that failed.
+        started: clock() when the question began.
+        policy: the limits.
+        clock: monotonic seconds.
+        rand: see backoff.
+
+    Returns:
+        Seconds to wait, or None to give up.
+    """
     if details is None or attempt + 1 >= policy.attempts:
         return None
-    delay = backoff(attempt, policy, rand)
-    if details.retry_after is not None:
-        if details.retry_after > policy.max_retry_after:
-            return None
-        delay = max(delay, details.retry_after)
-    if clock() - started + delay > policy.deadline:
+    delay = _server_wait(details, backoff(attempt, policy, rand), policy)
+    if delay is None or clock() - started + delay > policy.deadline:
         return None
     return delay
 
@@ -155,7 +192,10 @@ def no_notice(delay: float) -> None:
 
 
 class RetryingMessages:
-    """Wraps a `messages` client. Same surface, so callers do not know retries exist."""
+    """Wraps a `messages` client. Same surface, so callers do not know retries exist.
+
+    Use one instance per question: the deadline starts at its first call and never resets.
+    """
 
     def __init__(
         self,
@@ -184,6 +224,9 @@ class RetryingMessages:
         self._sleep = sleep
         self._rand = rand
         self._on_retry = on_retry
+        # Set by the first call. One instance serves one question, and the question may make
+        # several model calls (tool rounds): the deadline covers all of them, not each one.
+        self._started: float | None = None
 
     def attempt(self, send: Callable[[], Any]) -> Any:
         """Run one request, retrying while the policy allows.
@@ -197,13 +240,14 @@ class RetryingMessages:
         Raises:
             Exception: the last failure, when it is not worth another try.
         """
-        started = self._clock()
+        if self._started is None:
+            self._started = self._clock()
         failed = 0
         while True:
             try:
                 return send()
             except Exception as error:
-                self._pause(error, failed, started)
+                self._pause(error, failed, self._started)
             failed += 1
 
     def _pause(self, error: Exception, failed: int, started: float) -> None:
@@ -212,22 +256,17 @@ class RetryingMessages:
         Args:
             error: what the call raised.
             failed: zero-based index of the call that failed.
-            started: clock() when the first call began.
+            started: clock() when the question began.
 
         Raises:
             Exception: error itself, when the policy says to give up.
         """
-        delay = next_delay(error, failed, started, self._policy, self._clock, self._rand)
-        if delay is None:
-            raise error
         details = transient(error)
+        delay = plan_delay(details, failed, started, self._policy, self._clock, self._rand)
+        if details is None or delay is None:
+            raise error
         # Status only: the message of an error can quote the request.
-        logger.info(
-            "model retry attempt=%d status=%s wait=%.1f",
-            failed + 2,
-            details.status if details else None,
-            delay,
-        )
+        logger.info("model retry attempt=%d status=%s wait=%.1f", failed + 2, details.status, delay)
         self._on_retry(delay)
         self._sleep(delay)
 

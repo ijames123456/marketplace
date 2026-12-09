@@ -34,7 +34,8 @@ MODEL_ATTEMPTS = 3
 BACKOFF_BASE = 1.0
 BACKOFF_CAP = 8.0
 # A retry that would end after this many seconds is not started: the shopper is waiting,
-# and the sleeping thread holds one of the few slots.
+# and the sleeping thread holds one of the few slots. Counted from the first model call
+# of the question, across all its tool rounds.
 RETRY_DEADLINE = 20.0
 MAX_RETRY_AFTER = 20.0
 # Token bucket per shopper: a burst of 5 questions, then one more every minute.

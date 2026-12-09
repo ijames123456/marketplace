@@ -18,7 +18,7 @@ last_verified: 2026-12-09
 
 | ส่วน | สถานะ |
 |---|---|
-| agent: ruff format/check, pytest (269 ผ่าน, 1 skip) | ✅ |
+| agent: ruff format/check, pytest (274 ผ่าน, 1 skip) | ✅ |
 | เรียก Claude / Gemini API จริง (header `Retry-After`, status 529 ที่ผู้ให้บริการส่งจริง) | ⏭️ ไม่ได้ทดสอบ |
 | ตรวจว่า `stream().__enter__` ของ SDK 1.17.0 ส่ง request จริง | ✅ อ่านซอร์สที่ติดตั้ง (`BetaMessageStreamManager.__enter__`) |
 | web: format:check, lint, vitest 125 กรณี, build (รวม tsc) | ✅ |
@@ -65,7 +65,7 @@ last_verified: 2026-12-09
 - ถ้า server ส่ง `Retry-After: 5` รออย่างน้อย 5 วินาที (`max(backoff, retry_after)`)
 - รับเฉพาะ **เลขวินาที** (`parse_retry_after`) วันที่แบบ HTTP-date ต้องเชื่อนาฬิกา เราเลือกใช้ backoff ของเราแทน; `nan`, `inf`, ค่าลบ → ไม่เชื่อ
 - `Retry-After` เกิน `MAX_RETRY_AFTER` (20 วินาที) → **เลิก** ไม่ใช่รอ: การนอนค้างตรึง thread และหนึ่งใน 2 slot ของ server
-- `RETRY_DEADLINE` 20 วินาทีนับจากการเรียกแรก: ถ้ารอรอบถัดไปแล้วจะเลยเส้นนี้ ไม่เริ่มรอ (`next_delay` คืน `None`)
+- `RETRY_DEADLINE` 20 วินาทีนับจากการเรียก model ครั้งแรกของ **คำถามนั้น** (รวมทุกรอบของ tool loop เพราะ `RetryingMessages` หนึ่งตัวต่อหนึ่งคำถาม; ถ้านับใหม่ทุกครั้งที่เรียก 4 รอบจะรอได้ ~80 วินาที): ถ้ารอรอบถัดไปแล้วจะเลยเส้นนี้ ไม่เริ่มรอ (`next_delay` คืน `None`)
 
 ## 6. Retry ก่อน byte แรกเท่านั้น
 

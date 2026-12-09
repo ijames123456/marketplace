@@ -546,7 +546,9 @@ def test_a_transient_failure_is_retried_and_the_browser_is_pinged() -> None:
         status, body, _ = send(server)
     assert status == 200
     assert events(body)[-1] == DONE
-    assert ": ping" in body
+    # The fake reply also makes the server write a ping for its thinking block, but only
+    # after the stream opens. A ping before any event can come only from the retry.
+    assert body.startswith(": ping")
     assert len(waits) == 1
 
 

@@ -195,6 +195,19 @@ def test_the_deadline_stops_the_retries() -> None:
     assert clock.sleeps == [1.0]
 
 
+def test_the_deadline_covers_every_call_of_the_question() -> None:
+    """Tool rounds are separate calls on one client; their waits add up against one deadline."""
+    clock = FakeClock()
+    policy = RetryPolicy(attempts=3, base=1.0, cap=8.0, deadline=1.5, max_retry_after=10.0)
+    flaky = FlakyMessages([status_error(503)], FakeMessages(response("ok"), response("ok")))
+    messages = RetryingMessages(flaky, policy, clock=clock, sleep=clock.sleep, rand=upper)
+    messages.create(model="m")  # waits 1 s: 1 <= 1.5
+    flaky.failures.append(status_error(503))  # the next call fails once too
+    with pytest.raises(anthropic.APIStatusError):
+        messages.create(model="m")  # would wait 1 s more: 2 > 1.5
+    assert clock.sleeps == [1.0]
+
+
 def test_next_delay_decides_without_a_client() -> None:
     """The decision itself."""
     assert next_delay(status_error(401), 0, 0.0, POLICY, FakeClock(), upper) is None

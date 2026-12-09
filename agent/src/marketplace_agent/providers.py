@@ -117,8 +117,10 @@ def make_retrying_client(env: Mapping[str, str] | None = None) -> Any:
 
     Returns:
         An object with `beta.messages`, the same shape make_client returns, whose
-        messages retry transient failures. For the command line tools; the server
-        wraps each request itself so it can tell the browser it is waiting.
+        messages retry transient failures. For the command line tools, which answer one
+        question per process: the retry deadline never resets, so do not reuse this client
+        for a second question. The server wraps each request itself so it can tell the
+        browser it is waiting.
 
     Raises:
         ValueError: the provider is unknown, or its credentials are missing.

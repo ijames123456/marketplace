@@ -28,7 +28,13 @@ class TokenBucketLimiter:
             per_second: tokens added per second.
             max_users: how many shoppers to remember.
             clock: monotonic seconds; tests pass a fake.
+
+        Raises:
+            ValueError: capacity or max_users is below 1, or per_second is not above 0.
         """
+        # per_second feeds a division in _wait; zero would crash on the first refusal.
+        if capacity < 1 or max_users < 1 or per_second <= 0:
+            raise ValueError("capacity and max_users must be 1 or more, per_second above 0")
         self._capacity = capacity
         self._rate = per_second
         self._max_users = max_users
@@ -44,8 +50,9 @@ class TokenBucketLimiter:
             user_id: the shopper. The caller holds the lock.
 
         Returns:
-            Tokens now. An unknown shopper has a full bucket, which is why forgetting
-            one who has not asked for a while changes nothing.
+            Tokens now. An unknown shopper has a full bucket. Forgetting one whose bucket
+            has refilled changes nothing; forgetting one who is still drained (only when
+            more than max_users shoppers are active) hands them a fresh burst.
         """
         now = self._clock()
         tokens, last = self._buckets.get(user_id, (float(self._capacity), now))

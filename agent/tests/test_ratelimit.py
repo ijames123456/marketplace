@@ -2,9 +2,25 @@
 
 import threading
 
+import pytest
 from fakes import FakeClock
 
 from marketplace_agent.ratelimit import TokenBucketLimiter
+
+
+@pytest.mark.parametrize(
+    ("capacity", "rate", "users"), [(0, 1.0, 10), (1, 0.0, 10), (1, -1.0, 10), (1, 1.0, 0)]
+)
+def test_bad_settings_are_refused(capacity: int, rate: float, users: int) -> None:
+    """A zero rate would divide by zero on the first refusal; refuse it at the start.
+
+    Args:
+        capacity: burst size.
+        rate: tokens per second.
+        users: shoppers to remember.
+    """
+    with pytest.raises(ValueError):
+        TokenBucketLimiter(capacity, rate, users, FakeClock())
 
 
 def test_burst_then_refuse() -> None:
