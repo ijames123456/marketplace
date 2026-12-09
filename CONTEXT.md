@@ -72,6 +72,6 @@ A new adapter (such as MCP) calls the Service, never the Repository or the datab
 - Agents use a scoped token (awaiting approval). Humans already use a session cookie.
 - The MCP server is written in Go (awaiting approval).
 - Payment uses a sandbox only; never real money.
-- The LLM provider is Anthropic (chosen 2026-12-09).
+- The LLM provider is Anthropic (chosen 2026-12-09). Ollama and Gemini (free tier) can stand in during development with `AGENT_PROVIDER`; they are untested against the real services.
 
 Decisions and their status are logged in [PROJECT_STATE.md](PROJECT_STATE.md).
