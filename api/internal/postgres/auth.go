@@ -20,6 +20,16 @@ const (
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > $2`
 	deleteSessionSQL = `DELETE FROM sessions WHERE token_hash = $1`
+
+	createAgentTokenSQL = `INSERT INTO agent_tokens (id, token_hash, user_id, name, scopes, expires_at) VALUES ($1, $2, $3, $4, $5, $6)`
+	agentByHashSQL      = `SELECT id, user_id, name, scopes, expires_at FROM agent_tokens WHERE token_hash = $1 AND expires_at > $2`
+	// Locking the owner's row serialises two issues by the same user, so both
+	// cannot read the count before either has inserted. Zero rows: no such user.
+	lockAgentOwnerSQL   = `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`
+	pruneAgentTokensSQL = `DELETE FROM agent_tokens WHERE user_id = $1 AND expires_at <= $2`
+	countAgentTokensSQL = `SELECT count(*) FROM agent_tokens WHERE user_id = $1`
+	// The owner is part of the WHERE, so one user cannot revoke another's token.
+	deleteAgentTokenSQL = `DELETE FROM agent_tokens WHERE id = $1 AND user_id = $2`
 )
 
 // PostgreSQL error codes (SQLSTATE) that have a meaning in the domain.

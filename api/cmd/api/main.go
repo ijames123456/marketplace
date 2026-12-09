@@ -43,7 +43,7 @@ func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
 	store := flag.String("store", "memory", `where data lives: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
 	docs := flag.Bool("docs", false, "serve Swagger UI at /docs (development only)")
-	mcpAddr := flag.String("mcp-addr", "", `serve read-only MCP tools at /mcp on this loopback address, for example "127.0.0.1:8081" (empty = off)`)
+	mcpAddr := flag.String("mcp-addr", "", `serve MCP tools (agent token required) at /mcp on this loopback address, for example "127.0.0.1:8081" (empty = off)`)
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -94,7 +94,7 @@ func run() error {
 		if err := requireOtherPort(*addr, *mcpAddr); err != nil {
 			return err
 		}
-		mcpSrv, err := newMCPServer(*mcpAddr, svc, logger)
+		mcpSrv, err := newMCPServer(*mcpAddr, mcpapi.Deps{Catalog: svc, Cart: cartSvc, Auth: authSvc}, logger)
 		if err != nil {
 			return err
 		}
@@ -174,15 +174,15 @@ func shutdownAll(servers []*http.Server) error {
 }
 
 // newMCPServer builds the HTTP server for the MCP adapter. addr must be a
-// loopback host:port (see requireLoopback); svc is the same catalog Service
-// the REST API uses, so both adapters apply the same rules to the same data.
+// loopback host:port (see requireLoopback); d holds the same Services the REST
+// API uses, so both adapters apply the same rules to the same data.
 // It returns the server (not started) or an error for a non-loopback addr.
-func newMCPServer(addr string, svc *catalog.Service, logger *slog.Logger) (*http.Server, error) {
+func newMCPServer(addr string, d mcpapi.Deps, logger *slog.Logger) (*http.Server, error) {
 	if err := requireLoopback(addr); err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", mcpapi.NewHandler(svc, logger))
+	mux.Handle("/mcp", mcpapi.NewHandler(d, logger))
 	return &http.Server{
 		Addr:              addr,
 		Handler:           mux,
@@ -214,8 +214,9 @@ func requireOtherPort(restAddr, mcpAddr string) error {
 }
 
 // requireLoopback accepts addr (host:port) only when its host is a loopback IP
-// address or "localhost". MCP has no login yet, so anyone who can reach the
-// port can read the catalog; binding to 127.0.0.1 keeps it to this machine.
+// address or "localhost". MCP carries a bearer token over plain HTTP, so
+// anyone on the path could copy it; binding to 127.0.0.1 keeps the traffic on
+// this machine.
 // A name other than "localhost" is refused rather than resolved, because a
 // DNS answer can change. It returns nil, or an error that explains the rule.
 func requireLoopback(addr string) error {
@@ -229,7 +230,7 @@ func requireLoopback(addr string) error {
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		return nil
 	}
-	return fmt.Errorf("-mcp-addr %q: MCP has no authentication yet, so it only listens on loopback (127.0.0.1, [::1] or localhost)", addr)
+	return fmt.Errorf("-mcp-addr %q: MCP sends bearer tokens without TLS, so it only listens on loopback (127.0.0.1, [::1] or localhost)", addr)
 }
 
 // stores holds the repositories of one storage backend.

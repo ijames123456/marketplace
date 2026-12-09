@@ -47,6 +47,10 @@ func (rs Responder) Error(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		WriteProblem(w, r, http.StatusUnauthorized, "log in first", nil)
 
+	case errors.Is(err, auth.ErrTooManyAgentTokens):
+		WriteProblem(w, r, http.StatusConflict,
+			fmt.Sprintf("you already hold %d agent tokens: revoke one first", auth.MaxAgentTokens), nil)
+
 	case errors.Is(err, catalog.ErrInvalidIdempotencyKey):
 		WriteProblem(w, r, http.StatusBadRequest,
 			fmt.Sprintf("send one Idempotency-Key header of 1 to %d visible ASCII characters", catalog.MaxIdempotencyKeyLen), nil)

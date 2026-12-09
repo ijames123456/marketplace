@@ -291,6 +291,64 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /agent-tokens:
+    post:
+      operationId: createAgentToken
+      summary: Issue a token for an AI agent
+      description: >
+        Only a logged-in person can issue a token (a session cookie is needed;
+        an agent token is not accepted here). The token is shown in this one
+        response and cannot be read again: the server keeps only its hash. It
+        works on the MCP endpoint, not on this API, and acts on the cart of the
+        person who issued it. It expires after 30 days. A person may hold at
+        most 20 unexpired tokens; revoke one to issue another (409).
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentTokenRequest" }
+      responses:
+        "201":
+          description: Created. Keep the token now.
+          headers:
+            Cache-Control:
+              description: no-store
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentToken" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /agent-tokens/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      operationId: revokeAgentToken
+      summary: Revoke an agent token
+      description: >
+        Takes effect on the agent's next request. Answers 204 also when the
+        token does not exist or belongs to someone else, so the answer reveals
+        nothing about other people's tokens.
+      security:
+        - cookieAuth: []
+      responses:
+        "204": { description: The token is gone. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     cookieAuth:
@@ -356,6 +414,32 @@ components:
         product: { $ref: "#/components/schemas/Product" }
         quantity: { type: integer, minimum: 1, maximum: 99 }
         subtotal_satang: { type: integer, format: int64, description: "Current price x quantity." }
+    AgentTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [name, scopes]
+      properties:
+        name: { type: string, description: "What the token is for, 1 to 100 characters." }
+        scopes:
+          type: array
+          minItems: 1
+          description: >
+            cart:write includes seeing the cart: the two cart-changing tools
+            answer with the whole cart, so a cart:write token can read it
+            through them.
+          items: { type: string, enum: ["products:read", "cart:read", "cart:write"] }
+    AgentToken:
+      type: object
+      additionalProperties: false
+      required: [id, token, name, scopes, expires_at]
+      properties:
+        id: { type: string, description: "Names the token for revoking it." }
+        token: { type: string, description: "The secret. Shown once." }
+        name: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+        expires_at: { type: string, format: date-time }
     SetQuantityRequest:
       type: object
       additionalProperties: false

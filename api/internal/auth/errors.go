@@ -15,6 +15,9 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	// ErrUnauthenticated means the token is missing, unknown or expired.
 	ErrUnauthenticated = errors.New("not logged in")
+	// ErrTooManyAgentTokens means the user already holds MaxAgentTokens live
+	// agent tokens and must revoke one before issuing another.
+	ErrTooManyAgentTokens = errors.New("too many agent tokens")
 )
 
 // FieldError says what is wrong with one input field.

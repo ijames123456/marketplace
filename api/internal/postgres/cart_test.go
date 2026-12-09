@@ -18,7 +18,7 @@ import (
 func newTestCartRepo(t *testing.T) *CartRepository {
 	t.Helper()
 	pool := newTestPool(t)
-	truncate(t, pool, "TRUNCATE idempotency_keys, cart_items, sessions, users, products")
+	truncate(t, pool, "TRUNCATE idempotency_keys, cart_items, agent_tokens, sessions, users, products")
 	ctx := context.Background()
 	users := NewAuthRepository(pool)
 	for _, id := range []string{carttest.Alice, carttest.Bob} {

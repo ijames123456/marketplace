@@ -27,6 +27,8 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /sessions", h.login)
 	mux.HandleFunc("DELETE /sessions/current", h.logout)
 	mux.HandleFunc("GET /me", h.RequireUser(h.me))
+	mux.HandleFunc("POST /agent-tokens", h.RequireUser(h.createAgentToken))
+	mux.HandleFunc("DELETE /agent-tokens/{id}", h.RequireUser(h.deleteAgentToken))
 }
 
 // SessionCookie is the cookie name. Browsers accept a "__Host-" cookie only if

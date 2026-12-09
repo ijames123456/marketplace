@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan, and answers questions by calling read-only catalog tools; it has not been run against the real Claude API. A read-only MCP server (catalog tools, loopback only, no login) can run next to the REST API. Checkout, cart tools, multi-step agents and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan, and answers questions by calling read-only catalog tools; it has not been run against the real Claude API. An MCP server (catalog and cart tools, agent token with scopes, loopback only) can run next to the REST API. Checkout, multi-step agents and payment are not built yet.
 
 > ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -11,7 +11,7 @@ A marketplace designed so that people and AI agents share one set of business lo
 ```mermaid
 flowchart LR
   C[HTTP client] --> H[internal/httpapi]
-  M[MCP server - planned, week 5] -.-> S
+  M[MCP server - week 5] -.-> S
   H --> S[catalog.Service]
   S --> R{{catalog.Repository}}
   R --> MEM[MemoryRepository]
@@ -123,16 +123,24 @@ uv run python -m marketplace_agent.ask "หาหูฟังไม่เกิ�
 
 Without a key, try the page with a scripted model: start the Go API, run `uv run python tests/manual_fake_server.py` in `agent/`, then `npm run dev` in `web/`. The tool calls and the login check are real; only the model is fake.
 
-## MCP server (read-only)
+## MCP server (agent token required)
 
-`go run ./cmd/api -mcp-addr 127.0.0.1:8081` (in `api/`) also serves MCP at `http://127.0.0.1:8081/mcp` (Streamable HTTP, stateless, spec 2026-07-28, Go SDK v1.9.1). Tools: `search_products`, `list_in_stock_products`, `get_product`. They call the same `catalog.Service` as REST. There is no login yet, so only a loopback address is accepted. Try it:
+`go run ./cmd/api -mcp-addr 127.0.0.1:8081` (in `api/`) also serves MCP at `http://127.0.0.1:8081/mcp` (Streamable HTTP, stateless, spec 2026-07-28, Go SDK v1.9.1). Tools: `search_products`, `list_in_stock_products`, `get_product` (scope `products:read`), `view_cart` (`cart:read`), `set_cart_quantity` and `remove_from_cart` (`cart:write`). They call the same Services as REST, on the cart of the person who issued the token. Every request needs `Authorization: Bearer <agent token>`; because the token travels without TLS, only a loopback address is accepted.
+
+A person issues a token while logged in (the token is shown once and lasts 30 days):
 
 ```bash
+curl -X POST http://127.0.0.1:8080/agent-tokens -H 'Content-Type: application/json' \
+  -H "Cookie: __Host-session=<your session cookie>" \
+  -d '{"name":"my agent","scopes":["products:read","cart:read","cart:write"]}'
+# revoke: DELETE /agent-tokens/{id}  (same cookie)
+
 curl -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -H 'Authorization: Bearer <the token>' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' http://127.0.0.1:8081/mcp
 ```
 
-It has not been tried with MCP Inspector or a real host.
+Existing databases need `scripts/migrate.sh` (migration 0005) before `-store postgres`. There is no web page for tokens yet. It has not been tried with MCP Inspector or a real host.
 
 ## API
 
