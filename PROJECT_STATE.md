@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 14 Idempotency-Key
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 15 Structured Output
 
 ## Current
-- Week: 3
-- Phase: Frontend (Auth)
+- Week: 4
+- Phase: LLM
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -40,7 +40,10 @@
 | 2026-12-09 | เก็บเฉพาะความสำเร็จ; สินค้าและ key อยู่ใน transaction เดียว (`Repository.CreateOnce`, breaking change); เก็บสำเนาสินค้าในตาราง key | 4xx/5xx/timeout ส่งซ้ำได้; คำตอบซ้ำไม่เปลี่ยนตาม stock | รออนุมัติ |
 | 2026-12-01 | Payment = Sandbox ของ Provider จริง | ห้ามเงินจริง | อนุมัติ (v2 prompts) |
 | 2026-12-01 | Vue ใช้เปรียบเทียบเท่านั้น | ผู้เรียนรู้ Vue แล้ว | รออนุมัติ |
-| — | LLM Provider | — | **ต้องเลือก** |
+| 2026-12-09 | LLM Provider = Anthropic | ผู้เรียนเลือก | อนุมัติ 2026-12-09 |
+| 2026-12-09 | agent/ ใช้ Python 3.12 + uv (3.10 ใน PATH หมดอายุแล้ว) | — | รออนุมัติ |
+| 2026-12-09 | default `claude-opus-5-5`, เปลี่ยนด้วย `AGENT_MODEL`; effort `medium`; `fallbacks="default"` | ค่าเริ่มต้นของ SDK docs; haiku ถูกกว่าสำหรับพัฒนา | รออนุมัติ |
+| 2026-12-09 | JSON Schema เขียนมือ + Pydantic ตรวจซ้ำ; model คืนบาทเป็น string โค้ดแปลงเป็นสตางค์; คำค้นสูงสุด 3 คำ (ไทย/อังกฤษ) | model output ไม่น่าเชื่อถือ; ชื่อสินค้าเป็นอังกฤษ | รออนุมัติ |
 
 ## Verified Versions
 | รายการ | เวอร์ชัน | ตรวจเมื่อ | แหล่ง |
@@ -54,6 +57,7 @@
 | PostgreSQL | 19.0 GA (2026-11-19); 18.7; 16.x (ทดสอบ 16.15, ซัพพอร์ตถึง 2028-11-09) | 2026-12-04 | https://www.postgresql.org/support/versioning |
 | pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.7; toolchain = go1.26.11 | 2026-12-08 | api/go.mod |
 | Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.26 (ก่อนหน้านี้ใช้ 1.25); go.mod = 1.25.7, toolchain go1.26.11 (CI ใช้ตัวนี้) | 2026-12-08 | เครื่องผู้เรียน |
+| anthropic (Python SDK) | 1.17.0; pydantic 2.14.4; pytest 9.2.0; ruff 0.17.6; Python 3.12.1; uv 0.7.14 | 2026-12-09 | agent/uv.lock |
 
 ## Done
 - [x] รีวิวและปรับชุด Prompt เป็น v2
@@ -102,8 +106,10 @@
 - [x] ย้าย test ของ web ไป web/tests/ (ตามคำขอผู้เรียน) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง
 - [x] บทที่ 13 ตะกร้าสินค้า (lessons/w3-13-cart.md): internal/cart + carttest, migration 0003, GET /cart, PUT/DELETE /cart/items/{id}, หน้า /cart และปุ่มในหน้าสินค้า — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), npm format:check/lint/test 71 กรณี/build, curl, Chrome 158 + Edge 158 (headless, memory store) ผ่าน; review โค้ดใน PR #15 และแก้ 4 ข้อแล้ว, ยังไม่ได้ตรวจ Firefox, Safari, เบราว์เซอร์กับ PostgreSQL store
 - [x] บทที่ 14 Idempotency-Key (lessons/w3-14-idempotency-key.md): `Repository.CreateOnce` + contract test พร้อมกัน, migration 0004, header ใน POST /products, openapi.yaml — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), curl กับ memory store ผ่าน; ยังไม่ได้ลองกับเบราว์เซอร์หรือ Swagger UI
+- [x] บทที่ 15 Structured Output (lessons/w4-15-structured-output.md): agent/ แปลงคำขอเป็น SearchPlan; CI job `agent` — ruff และ pytest 42 กรณีผ่านบนเครื่อง; **ไม่ได้เรียก Claude API จริง** (ไม่มี credential); CI ยังไม่ได้รันบน GitHub
 
 ## In Progress
+- [x] Exercise บทที่ 15 (สกุลเงินอื่น) และเฉลย Knowledge Check — Claude ใส่ใน agent/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); pytest ผ่าน
 - [x] ภาษา ไทย/อังกฤษ และ dark mode ใน web/ ตามคำขอผู้เรียน (branch `web-i18n-darkmode`) — npm format/lint/test 83 กรณี/build ผ่าน; Edge headless ดูหน้ารายการ (light, dark) และ login (dark) แล้ว; การกดปุ่มในเบราว์เซอร์จริง, หน้าตะกร้าและหน้าสินค้ายังไม่ได้ดู
 - [x] Exercise บทที่ 14 (header `Idempotent-Replayed: true`) — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026) พร้อมเฉลย Knowledge Check ในบทเรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker) ผ่าน
 - [x] Exercise บทที่ 13 (จำกัด 20 รายการในตะกร้าแม้ส่งพร้อมกัน) — Claude ใส่ใน api/ และ web/ ตามคำขอผู้เรียน; gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker), npm format:check/lint/test 72 กรณี/build ผ่าน; ถอด lock แล้ว test ล้ม; ไม่ได้ลองในเบราว์เซอร์
@@ -122,12 +128,17 @@
 1. Learning Platform MVP (ทำตอนมี Buffer หรือเมื่อผู้เรียนขอ)
 
 ## Open Questions
-- ใช้ LLM Provider ตัวไหน (มีเครดิต API อยู่แล้วหรือไม่)
+- มีเครดิต Anthropic API และ key สำหรับลองเรียกจริงหรือยัง
 - Payment Provider ที่เปิด Test Mode ให้บัญชีไทยได้ — ตรวจก่อน W7
 - เวลาที่ผู้เรียนใช้จริงใน W1 เทียบกับ estimated_hours (21.5 ชม.)?
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
+- agent/ ยังไม่เคยเรียก API จริง: ไม่ยืนยันว่า request ถูกรับ, model แปลไทยถูก, หรือ haiku-5-5 รับ `fallbacks="default"`
+- API ไม่มี filter ราคา; กรองฝั่ง client หลัง LIMIT ให้หน้าขาดได้ (ต้องตัดสินในบทที่ 16)
+- ชื่อสินค้าเป็นอังกฤษ คำค้นไทยจึงไม่เจอ
+- CLAUDE.md ยังไม่พูดถึง agent/ (คำสั่งตรวจ, ภาษาของ comment) — รอผู้เรียนอนุมัติก่อนแก้
+- security.yml ยังไม่ตรวจช่องโหว่ dependency ของ Python และ CodeQL ยังไม่รวม python
 - key ที่หมดอายุไม่ถูกลบ ทั้งตาราง idempotency_keys และ memory store จึงโตไม่จำกัด และไม่จำกัดจำนวน key ต่อผู้ใช้
 - อายุของ idempotency key ตัดสินจากนาฬิกาของ API ถ้ามีหลาย instance ที่นาฬิกาไม่ตรงกันจะตัดสินต่างกัน
 - ต้องรัน `scripts/migrate.sh` (migration 0004) กับฐานข้อมูล dev เดิมก่อนใช้ `-store postgres`
@@ -189,6 +200,8 @@
 | lessons/w3-12-react-login.md | บทที่ 12 |
 | lessons/w3-13-cart.md | บทที่ 13 |
 | lessons/w3-14-idempotency-key.md | บทที่ 14 |
+| lessons/w4-15-structured-output.md | บทที่ 15 |
+| agent/ | Python: คำขอภาษาคนเป็น SearchPlan ด้วย Claude |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |
 | web/src/cart/ | หน้าตะกร้า, ปุ่มใส่ตะกร้า, useCart |
 | web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |

@@ -107,3 +107,29 @@ jobs:
       - run: npm test
 
       - run: npm run build # includes the type check
+
+  agent:
+    name: agent (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agent
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pinned by commit; the uv version matches the one that wrote uv.lock.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.7.14"
+
+      # --locked fails when uv.lock disagrees with pyproject.toml.
+      - run: uv sync --locked
+
+      - run: uv run ruff format --check .
+
+      - run: uv run ruff check .
+
+      # No API key: the tests use a fake client.
+      - run: uv run pytest

@@ -1,0 +1,175 @@
+"""Settings, money, schema and search rules."""
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from fakes import draft_json
+
+from marketplace_agent.config import load_settings
+from marketplace_agent.money import baht_to_satang
+from marketplace_agent.query import (
+    OTHER_CURRENCY_NOTE,
+    QUERY_SCHEMA,
+    PlanError,
+    SearchPlan,
+    ShoppingQueryDraft,
+    price_matches,
+    to_query_params,
+    to_search_plan,
+)
+
+UNSUPPORTED_KEYWORDS = {"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"}
+
+
+def plan_for(**changes: object) -> SearchPlan | None:
+    """Build a plan from a changed headphone draft.
+
+    Args:
+        **changes: draft fields to replace.
+
+    Returns:
+        The plan.
+    """
+    return to_search_plan(ShoppingQueryDraft.model_validate_json(draft_json(**changes)))
+
+
+def walk(node: Any) -> Iterator[dict[str, Any]]:
+    """Visit every object in a schema.
+
+    Args:
+        node: any JSON value.
+
+    Yields:
+        Each dictionary, outermost first.
+    """
+    if isinstance(node, dict):
+        yield node
+        node = list(node.values())
+    for child in node if isinstance(node, list) else []:
+        yield from walk(child)
+
+
+def test_schema_matches_the_model() -> None:
+    """Same fields, all required."""
+    fields = set(ShoppingQueryDraft.model_fields)
+    assert set(QUERY_SCHEMA["properties"]) == fields
+    assert set(QUERY_SCHEMA["required"]) == fields
+
+
+def test_schema_is_closed_and_uses_supported_keywords() -> None:
+    """Structured output needs closed objects and does not enforce length limits."""
+    nodes = list(walk(QUERY_SCHEMA))
+    objects = [node for node in nodes if node.get("type") == "object"]
+    assert objects
+    assert all(node["additionalProperties"] is False for node in objects)
+    assert not any(UNSUPPORTED_KEYWORDS & node.keys() for node in nodes)
+
+
+def test_settings_defaults_and_overrides() -> None:
+    """Defaults apply when empty; variables override them."""
+    defaults = load_settings({})
+    assert (defaults.model, defaults.effort, defaults.use_fallbacks) == (
+        "claude-opus-5-5",
+        "medium",
+        True,
+    )
+    changed = load_settings({"AGENT_MODEL": "claude-haiku-5-5", "AGENT_FALLBACKS": "off"})
+    assert (changed.model, changed.use_fallbacks) == ("claude-haiku-5-5", False)
+
+
+def test_unknown_effort_is_rejected() -> None:
+    """A typo fails before any call."""
+    with pytest.raises(ValueError):
+        load_settings({"AGENT_EFFORT": "extreme"})
+
+
+@pytest.mark.parametrize(
+    ("amount", "satang"), [("2000", 200000), ("2,000", 200000), ("19.5", 1950), (" 19.50 ", 1950)]
+)
+def test_baht_to_satang(amount: str, satang: int) -> None:
+    """Valid amounts convert exactly.
+
+    Args:
+        amount: input text.
+        satang: expected value.
+    """
+    assert baht_to_satang(amount) == satang
+
+
+@pytest.mark.parametrize("amount", ["0", "-5", "1.234", "1e3", "2k", "abc", ""])
+def test_baht_to_satang_rejects(amount: str) -> None:
+    """Anything else fails.
+
+    Args:
+        amount: input text.
+    """
+    with pytest.raises(ValueError):
+        baht_to_satang(amount)
+
+
+def test_headphone_plan_and_queries() -> None:
+    """One query per term, in satang, with in_stock only when asked."""
+    plan = plan_for(search_terms=["Headphones", " headphones ", "หูฟัง"], in_stock_only=True)
+    assert plan is not None
+    assert plan.max_price_satang == 200000
+    assert to_query_params(plan) == [
+        {"q": "Headphones", "limit": "20", "in_stock": "true"},
+        {"q": "หูฟัง", "limit": "20", "in_stock": "true"},
+    ]
+
+
+def test_no_terms_gives_one_query_without_q() -> None:
+    """A price-only request still searches."""
+    plan = plan_for(search_terms=[])
+    assert plan is not None
+    assert to_query_params(plan) == [{"limit": "20"}]
+
+
+def test_not_a_search() -> None:
+    """Off-topic text gives no plan."""
+    assert plan_for(is_product_search=False) is None
+
+
+def test_other_currency_drops_the_price() -> None:
+    """50 dollars must not become 50 baht."""
+    plan = plan_for(currency="OTHER", max_price="50")
+    assert plan is not None
+    assert (plan.min_price_satang, plan.max_price_satang) == (None, None)
+    assert plan.unsupported == (OTHER_CURRENCY_NOTE,)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"search_terms": ["a", "b", "c", "d"]},
+        {"search_terms": ["ก" * 101]},
+        {"min_price": "3000", "max_price": "2000"},
+        {"min_price": "3000000", "max_price": None},
+        {"max_price": "0"},
+        {"unsupported": ["a"] * 6},
+    ],
+)
+def test_rule_violations(changes: dict[str, object]) -> None:
+    """Drafts that match the schema can still be wrong.
+
+    Args:
+        changes: the bad fields.
+    """
+    with pytest.raises(PlanError):
+        plan_for(**changes)
+
+
+def test_limits_at_the_edge() -> None:
+    """100 Thai characters pass; a max above any price is dropped."""
+    plan = plan_for(search_terms=["ก" * 100], max_price="3000000")
+    assert plan is not None
+    assert plan.max_price_satang is None
+
+
+def test_price_matches_is_inclusive() -> None:
+    """Both bounds are part of the range."""
+    plan = plan_for(min_price="100", max_price="2000")
+    assert plan is not None
+    prices = [9999, 10000, 200000, 200001]
+    assert [price_matches(price, plan) for price in prices] == [False, True, True, False]
