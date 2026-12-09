@@ -224,4 +224,7 @@ def answer(
         if last:
             break
         conversation = [*conversation, *tool_round(response, http, emit)]
+        # Text before a tool call is not the answer: final_text returns only the last
+        # turn, so the page must drop the earlier text too.
+        emit(RESET)
     raise LoopLimitError("the model kept calling tools")

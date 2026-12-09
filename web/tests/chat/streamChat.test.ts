@@ -100,6 +100,36 @@ test("a body that ends without done is a cut stream", async () => {
   await expect(collect().done).rejects.toBeInstanceOf(StreamCutError);
 });
 
+test("a malformed frame mid-stream cancels the stream", async () => {
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"type":"text"}\n\n'));
+    },
+    cancel,
+  });
+  stubResponse(new Response(body, { status: 200 }));
+  await expect(collect().done).rejects.toBeInstanceOf(StreamProtocolError);
+  expect(cancel).toHaveBeenCalled();
+});
+
+test("a body that errors mid-read rejects with that error and leaves no unhandled rejection", async () => {
+  const unhandled = vi.fn();
+  process.on("unhandledRejection", unhandled);
+  const boom = new Error("network drop");
+  const body = new ReadableStream<Uint8Array>({
+    pull() {
+      throw boom;
+    },
+  });
+  stubResponse(new Response(body, { status: 200 }));
+  await expect(collect().done).rejects.toBe(boom);
+  // Unhandled rejections surface on a later tick, so wait one before checking.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  process.off("unhandledRejection", unhandled);
+  expect(unhandled).not.toHaveBeenCalled();
+});
+
 test("a non-2xx answer becomes an ApiError", async () => {
   stubResponse(new Response(JSON.stringify({ detail: "log in first" }), { status: 401 }));
   await expect(collect().done).rejects.toMatchObject({ status: 401, message: "log in first" });

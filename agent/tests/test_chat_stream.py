@@ -95,6 +95,17 @@ def test_fallback_resets_the_answer() -> None:
     assert events == [{"type": "text", "text": "old"}, RESET, {"type": "text", "text": "new"}]
 
 
+def test_reset_after_a_tool_round() -> None:
+    """Text written before a tool call is dropped from the page, like from the answer."""
+    messages = FakeMessages(tool_turn(search_call("a", "x")), response("final"))
+    reply, events = run(messages, ok_catalog()[0])
+    assert reply == "final"
+    kinds = [event["type"] for event in events]
+    assert kinds[:2] == ["tool", "reset"]
+    assert set(kinds[2:]) == {"text"}
+    assert "".join(event["text"] for event in events[2:]) == "final"
+
+
 def gone(event: Event) -> None:
     """Fail like a closed browser.
 

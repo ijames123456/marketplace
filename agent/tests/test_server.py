@@ -135,6 +135,7 @@ def test_streams_an_answer(caplog: pytest.LogCaptureFixture) -> None:
         ({"Host": "evil.test", "Sec-Fetch-Site": "same-origin"}, BODY, 403),
         ({"Content-Type": "text/plain"}, BODY, 415),
         ({}, b"x" * 4097, 413),
+        ({"Content-Length": "1" * 5000}, BODY, 413),
         ({}, b"not json", 400),
         ({}, b'{"text":"a","model":"b"}', 400),
         ({}, b'{"text":"  "}', 400),
@@ -447,6 +448,17 @@ def test_other_cookies_do_not_hide_the_session(header: str) -> None:
 @pytest.mark.parametrize("address", ["0.0.0.0:8090", "example.com:80", "::1:8090", "localhost"])
 def test_only_loopback(address: str) -> None:
     """The server cannot be exposed by configuration.
+
+    Args:
+        address: AGENT_ADDR.
+    """
+    with pytest.raises(ValueError):
+        load_agent_addr({"AGENT_ADDR": address})
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1:0", "127.0.0.1:65536", "localhost:99999"])
+def test_port_must_be_in_range(address: str) -> None:
+    """Port 0 or above 65535 is a typo, not a choice.
 
     Args:
         address: AGENT_ADDR.

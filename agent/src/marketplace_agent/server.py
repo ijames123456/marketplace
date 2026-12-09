@@ -158,7 +158,8 @@ def body_length(headers: Message) -> int:
     length = headers.get("Content-Length", "")
     if not length.isdecimal():
         raise Rejection(411, "Content-Length is required")
-    if int(length) > MAX_BODY_BYTES:
+    # Count digits first: int() on a very long string is slow, and Python caps it.
+    if len(length) > len(str(MAX_BODY_BYTES)) or int(length) > MAX_BODY_BYTES:
         raise Rejection(413, "request body too large")
     return int(length)
 
@@ -175,8 +176,14 @@ def read_text(headers: Message, rfile: IO[bytes]) -> str:
 
     Raises:
         Rejection: the body is not acceptable.
+        ClientGone: the connection broke while the body was being read.
     """
-    raw = rfile.read(body_length(headers))
+    length = body_length(headers)
+    try:
+        raw = rfile.read(length)
+    except OSError:
+        # Timeout or reset while the client was sending: nobody is left to answer.
+        raise ClientGone from None
     try:
         return check_input(ChatRequest.model_validate_json(raw).text)
     except (ValidationError, ValueError):
@@ -293,6 +300,9 @@ class ChatServer(ThreadingHTTPServer):
     """One thread per request, with a cap on how many may call the model."""
 
     daemon_threads = True
+    # On Windows, SO_REUSEADDR lets another local process bind the same port and
+    # share it, which could steal the session cookies sent to this server.
+    allow_reuse_address = False
 
     def __init__(self, address: tuple[str, int], deps: ChatDeps) -> None:
         """Bind the socket.
@@ -354,6 +364,9 @@ class ChatHandler(BaseHTTPRequestHandler):
         except Rejection as rejection:
             self.send_problem(rejection.status, rejection.detail)
             return
+        except ClientGone:
+            logger.info("chat outcome=client_gone")
+            return
         self.run_chat(text, user_id)
 
     def do_GET(self) -> None:
@@ -368,6 +381,7 @@ class ChatHandler(BaseHTTPRequestHandler):
 
         Raises:
             Rejection: the first check that failed.
+            ClientGone: the client closed the connection while the body was read.
         """
         if self.path != "/chat":
             raise Rejection(404, "not found")
@@ -383,11 +397,24 @@ class ChatHandler(BaseHTTPRequestHandler):
             user_id: the shopper who holds the claim.
         """
         try:
-            self.start_stream()
-            outcome = stream_chat(self.server.deps, text, make_sink(self.wfile))
-            logger.info("chat outcome=%s", outcome)
+            self.stream_and_log(text)
         finally:
             self.server.release(user_id)
+
+    def stream_and_log(self, text: str) -> None:
+        """Send the headers and the answer, then log the outcome.
+
+        Args:
+            text: the checked question.
+        """
+        try:
+            self.start_stream()
+        except OSError:
+            # The browser left before the first byte: no model call is made.
+            logger.info("chat outcome=client_gone")
+            return
+        outcome = stream_chat(self.server.deps, text, make_sink(self.wfile))
+        logger.info("chat outcome=%s", outcome)
 
     def start_stream(self) -> None:
         """Send the status line and headers of an event stream."""
@@ -420,7 +447,8 @@ class ChatHandler(BaseHTTPRequestHandler):
             code: the response status.
             size: ignored.
         """
-        logger.info("http status=%d", code)
+        # %s, not %d: the base class may pass a string such as "-".
+        logger.info("http status=%s", code)
 
     def log_message(self, format: str, *args: Any) -> None:
         """Drop the other messages of the base class: they quote bad input.

@@ -92,9 +92,10 @@ def load_agent_addr(env: Mapping[str, str]) -> tuple[str, int]:
         Host and port.
 
     Raises:
-        ValueError: AGENT_ADDR is not a loopback host with a port.
+        ValueError: AGENT_ADDR is not a loopback host with a port from 1 to 65535.
     """
     host, _, port = (env.get("AGENT_ADDR") or DEFAULT_AGENT_ADDR).rpartition(":")
-    if host not in LOOPBACK_HOSTS or not port.isdigit():
+    # isdecimal, not isdigit: isdigit accepts characters (such as superscripts) that int() rejects.
+    if host not in LOOPBACK_HOSTS or not port.isdecimal() or not 0 < int(port) < 65536:
         raise ValueError("AGENT_ADDR must be 127.0.0.1:<port> or localhost:<port>")
     return host, int(port)

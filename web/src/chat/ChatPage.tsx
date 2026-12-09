@@ -35,7 +35,7 @@ function ChatForUser() {
     case "loading":
       return <Loading />;
     case "error":
-      return <LoadError error={t.cartAuthFailed} onRetry={retry} />;
+      return <LoadError error={t.authFailed} onRetry={retry} />;
     case "anonymous":
       return (
         <Notice>

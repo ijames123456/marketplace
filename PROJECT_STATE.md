@@ -157,7 +157,9 @@
 - คำตอบของ model พิมพ์ออกจอโดยไม่กรอง control character
 - ฐานข้อมูล `marketplace_test` ใน container `api-db-1` ยังไม่มี migration 0004 (integration test ล้มจนกว่าจะรัน migrate.sh)
 - ชื่อสินค้าเป็นอังกฤษ คำค้นไทยจึงไม่เจอ
-- chat server: ผู้ใช้หนึ่งคนได้ทีละคำถาม (429) แต่ไม่มี rate limit ต่อเวลา; กด Stop แล้วถามใหม่ทันทีอาจโดน 429 จน server รู้ว่า connection เก่าหลุด; test ของ 429 ไม่ได้พิสูจน์ race (ไม่ได้ยิงพร้อมกันจริง); ไม่มีไม่มี deadline รวมต่อ request; เบราว์เซอร์ที่หลุดตอน model คิดเงียบ ๆ ยังเสียเงินจนถึง event ถัดไป (เพดาน `max_tokens` × `MAX_MODEL_CALLS`); `http.server` ไม่ทำมาให้ใช้บนอินเทอร์เน็ต; event จริงของ `claude-opus-5-5` และ Vite proxy กับ stream จริงยังไม่ยืนยัน (ทดสอบแค่กับ model ปลอม)
+- chat server: ผู้ใช้หนึ่งคนได้ทีละคำถาม (429) แต่ไม่มี rate limit ต่อเวลา; กด Stop แล้วถามใหม่ทันทีอาจโดน 429 จน server รู้ว่า connection เก่าหลุด; test ของ 429 ไม่ได้พิสูจน์ race (ไม่ได้ยิงพร้อมกันจริง); ไม่มี deadline รวมต่อ request; เบราว์เซอร์ที่หลุดตอน model คิดเงียบ ๆ ยังเสียเงินจนถึง event ถัดไป (เพดาน `max_tokens` × `MAX_MODEL_CALLS`); `http.server` ไม่ทำมาให้ใช้บนอินเทอร์เน็ต; event จริงของ `claude-opus-5-5` และ Vite proxy กับ stream จริงยังไม่ยืนยัน (ทดสอบแค่กับ model ปลอม)
+- chat server: ตอบปฏิเสธเร็ว (เช่น 413) โดยไม่อ่าน body ที่เหลือ อาจทำให้ client ได้ RST แทนที่จะเห็น status; ยอมรับได้เพราะ listen เฉพาะ loopback
+- chat server: `allow_reuse_address=False` ทำให้ restart เร็ว ๆ บน Linux/macOS อาจขึ้น "Address already in use" ช่วง TIME_WAIT (ยอมรับ); ข้อความที่ stream ตรงกับ `final_text` เฉพาะเมื่อ model turn สุดท้ายมี text block เดียว (`final_text` ต่อ block ด้วย newline แต่ stream ไม่ต่อ)
 - คำตอบที่ stream ยังไม่กรอง control/bidi character; `scripts/dev.sh` ยังไม่เปิด agent และยังมี comment เก่าว่า API ไม่มี auth; DESIGN.md ยังเขียนว่า light theme only
 - CLAUDE.md ยังไม่พูดถึง agent/ (คำสั่งตรวจ, ภาษาของ comment) — รอผู้เรียนอนุมัติก่อนแก้
 - security.yml ยังไม่ตรวจช่องโหว่ dependency ของ Python และ CodeQL ยังไม่รวม python

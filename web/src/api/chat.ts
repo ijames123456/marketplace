@@ -139,13 +139,39 @@ export async function streamChat(
 }
 
 /**
- * Reads chunks until a terminal event.
+ * Reads frames, then always cancels the reader.
  * @param reader - the decoded body
  * @param onEvent - called for each non-terminal event
  * @returns resolves on "done"
  * @throws like streamChat
  */
 async function readFrames(reader: ReadableStreamDefaultReader<string>, onEvent: (event: StreamEvent) => void) {
+  try {
+    await readUntilTerminal(reader, onEvent);
+  } finally {
+    // Any exit, a protocol error or a throwing onEvent included, must close the
+    // connection, or the server keeps generating (and billing) for nobody.
+    reader.cancel().catch(ignoreCancelError);
+  }
+}
+
+/**
+ * Swallows the rejection of reader.cancel().
+ * Why: a stream that already errored (Stop, abort, network drop) rejects cancel;
+ * there is nothing left to close, and an unhandled rejection would be noise.
+ */
+function ignoreCancelError(): void {
+  // Intentionally empty: see the doc comment.
+}
+
+/**
+ * Reads chunks until a terminal event.
+ * @param reader - the decoded body
+ * @param onEvent - called for each non-terminal event
+ * @returns resolves on "done"
+ * @throws like streamChat
+ */
+async function readUntilTerminal(reader: ReadableStreamDefaultReader<string>, onEvent: (event: StreamEvent) => void) {
   let buffer = "";
   for (;;) {
     const { done, value } = await reader.read();
