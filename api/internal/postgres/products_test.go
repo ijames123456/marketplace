@@ -75,7 +75,7 @@ func createTestUser(t *testing.T, users *AuthRepository, id string) {
 func newTestRepo(t *testing.T) *ProductRepository {
 	t.Helper()
 	pool := newTestPool(t)
-	truncate(t, pool, "TRUNCATE idempotency_keys, cart_items, sessions, users, products")
+	truncate(t, pool, "TRUNCATE idempotency_keys, cart_items, agent_tokens, sessions, users, products")
 	users := NewAuthRepository(pool)
 	for _, id := range []string{repotest.Alice, repotest.Bob} {
 		createTestUser(t, users, id)

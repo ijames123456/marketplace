@@ -7,6 +7,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/cursor"
 )
@@ -17,6 +19,7 @@ const callTimeout = 5 * time.Second
 // tools holds what the tool handlers need.
 type tools struct {
 	svc    *catalog.Service
+	cart   *cart.Service
 	logger *slog.Logger
 }
 
@@ -62,13 +65,14 @@ type searchOut struct {
 	NextCursor string       `json:"next_cursor,omitempty"`
 }
 
-// register adds the three read-only tools to srv. All carry ReadOnlyHint; that
-// is a hint for clients, NOT a permission: nothing here could write anyway
-// because the code calls only read methods of the Service. OpenWorldHint is
-// false because the catalog is a closed domain (an unset hint means "true").
+// register adds the catalog tools and the cart tools to srv. Read tools carry
+// ReadOnlyHint; that is a hint for clients, NOT a permission: what a token may
+// do is decided by requireScope inside each handler. OpenWorldHint is false
+// because the marketplace is a closed domain (an unset hint means "true").
 func (t *tools) register(srv *mcp.Server) {
 	closedWorld := false
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closedWorld}
+	t.registerCart(srv, closedWorld)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_products",
 		Description: "Search the catalog by words and filters. Returns one page, ordered by ID, and next_cursor when more exist.",
@@ -88,8 +92,11 @@ func (t *tools) register(srv *mcp.Server) {
 
 // search handles search_products. ctx is the call context; in is the
 // validated input. It returns the page, or a tool error (see toolError).
-func (t *tools) search(ctx context.Context, _ *mcp.CallToolRequest, in searchArgs) (_ *mcp.CallToolResult, _ searchOut, err error) {
+func (t *tools) search(ctx context.Context, req *mcp.CallToolRequest, in searchArgs) (_ *mcp.CallToolResult, _ searchOut, err error) {
 	defer recoverTool(t.logger, "search_products", &err)
+	if _, err := requireScope(req, auth.ScopeProductsRead); err != nil {
+		return nil, searchOut{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
@@ -124,8 +131,11 @@ func (t *tools) listInStock(ctx context.Context, req *mcp.CallToolRequest, in in
 
 // get handles get_product. ctx is the call context; in carries the ID. It
 // returns the product, or a tool error (see toolError).
-func (t *tools) get(ctx context.Context, _ *mcp.CallToolRequest, in getArgs) (_ *mcp.CallToolResult, _ productOut, err error) {
+func (t *tools) get(ctx context.Context, req *mcp.CallToolRequest, in getArgs) (_ *mcp.CallToolResult, _ productOut, err error) {
 	defer recoverTool(t.logger, "get_product", &err)
+	if _, err := requireScope(req, auth.ScopeProductsRead); err != nil {
+		return nil, productOut{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 

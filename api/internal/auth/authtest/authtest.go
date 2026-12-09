@@ -44,6 +44,12 @@ func Run(t *testing.T, newRepo Factory) {
 		{"delete is idempotent", testDelete},
 		{"a session needs a user", testSessionWithoutUser},
 		{"a finished context is reported as such", testFinishedContext},
+		{"an agent token leads to its owner and scopes", testAgentTokens},
+		{"expired agent tokens are not found", testAgentExpiry},
+		{"an agent token needs a user", testAgentTokenWithoutUser},
+		{"only the owner can delete an agent token", testAgentDelete},
+		{"sessions and agent tokens are separate", testAgentSessionSeparate},
+		{"a finished context is reported by agent methods", testAgentFinishedContext},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) { tc.test(t, newRepo(t)) })

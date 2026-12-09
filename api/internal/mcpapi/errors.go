@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"runtime/debug"
 
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/cursor"
 )
@@ -15,6 +16,13 @@ var errInternal = errors.New("internal error: try again later")
 
 // errBadCursor tells the caller how to fix a cursor it made up.
 var errBadCursor = errors.New(`"cursor" is not valid: use the next_cursor value of a previous result`)
+
+// Fixed texts for cart refusals the model can act on. Fixed, so a wrapped
+// error never leaks a product ID or a count the model should not repeat.
+var (
+	errNotEnoughStock = errors.New("not enough stock for that quantity: view the product and ask for fewer units")
+	errCartFull       = errors.New("the cart has no room for another product: ask the person before removing anything")
+)
 
 // recoverTool turns a panic in a tool handler into errInternal. The SDK runs
 // each handler in its own goroutine, outside net/http's per-request recover,
@@ -49,6 +57,10 @@ func toolError(logger *slog.Logger, tool string, err error) error {
 		return catalog.ErrNotFound
 	case errors.Is(err, cursor.ErrBad):
 		return errBadCursor
+	case errors.Is(err, catalog.ErrInsufficientStock):
+		return errNotEnoughStock
+	case errors.Is(err, cart.ErrCartFull):
+		return errCartFull
 	}
 	logger.Error("mcp tool failed", "tool", tool, "error", err)
 	return errInternal

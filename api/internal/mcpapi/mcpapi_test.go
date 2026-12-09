@@ -15,6 +15,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/ijames123456/marketplace/api/internal/auth"
+	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/mcpapi"
 )
@@ -32,23 +34,81 @@ func seededService() *catalog.Service {
 	))
 }
 
-// connect starts the MCP server over svc and returns a client session talking
-// to it through an in-memory pipe. It closes the session when t ends.
-func connect(t *testing.T, svc *catalog.Service, logger *slog.Logger) *mcp.ClientSession {
+// allScopes is what connect grants: the tests that are not about scopes.
+var allScopes = []auth.Scope{auth.ScopeProductsRead, auth.ScopeCartRead, auth.ScopeCartWrite}
+
+// fixture is a complete adapter over memory stores: the Services, one user and
+// a logger. Tests that need only a client use connect.
+type fixture struct {
+	deps   mcpapi.Deps
+	auth   *auth.Service
+	user   auth.User
+	logger *slog.Logger
+}
+
+// newFixture builds the Services over svc and registers one user, or stops t.
+// The cart reads products through svc, as in production.
+func newFixture(t *testing.T, svc *catalog.Service, logger *slog.Logger) *fixture {
 	t.Helper()
-	ctx := context.Background()
-	serverT, clientT := mcp.NewInMemoryTransports()
-	ss, err := mcpapi.NewServer(svc, logger).Connect(ctx, serverT, nil)
+	authSvc, err := auth.NewService(auth.NewMemoryRepository(), auth.HashParams{Memory: 64, Time: 1, Threads: 1})
 	if err != nil {
-		t.Fatalf("server connect: %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ss.Close() })
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, clientT, nil)
+	u, err := authSvc.Register(context.Background(), "agent-owner@example.com", "a password of 15+ chars")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := mcpapi.Deps{Catalog: svc, Cart: cart.NewService(cart.NewMemoryRepository(), svc), Auth: authSvc}
+	return &fixture{deps: deps, auth: authSvc, user: u, logger: logger}
+}
+
+// token issues an agent token with the given scopes for the fixture's user and
+// returns its value, or stops t.
+func (f *fixture) token(t *testing.T, scopes ...auth.Scope) string {
+	t.Helper()
+	names := make([]string, len(scopes))
+	for i, s := range scopes {
+		names[i] = string(s)
+	}
+	issued, err := f.auth.IssueAgentToken(context.Background(), f.user.ID, "test", names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return issued.Value
+}
+
+// bearer adds an Authorization header to every request it sends.
+type bearer struct{ token string }
+
+// RoundTrip sends a copy of req with the header set. req is not modified.
+func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("Authorization", "Bearer "+b.token)
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+// connect starts the real HTTP handler of the fixture and returns a client
+// session that sends token with every request. The in-memory pipe of lesson 19
+// cannot be used any more: it carries no token, and the scope check needs one.
+// It closes everything when t ends.
+func (f *fixture) connect(t *testing.T, token string) *mcp.ClientSession {
+	t.Helper()
+	srv := httptest.NewServer(mcpapi.NewHandler(f.deps, f.logger))
+	t.Cleanup(srv.Close)
+	transport := &mcp.StreamableClientTransport{Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token}}}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(context.Background(), transport, nil)
 	if err != nil {
 		t.Fatalf("client connect: %v", err)
 	}
 	t.Cleanup(func() { _ = cs.Close() })
 	return cs
+}
+
+// connect returns a session whose token holds every scope, over svc.
+func connect(t *testing.T, svc *catalog.Service, logger *slog.Logger) *mcp.ClientSession {
+	t.Helper()
+	f := newFixture(t, svc, logger)
+	return f.connect(t, f.token(t, allScopes...))
 }
 
 // call runs the tool name with args and returns the result. A protocol error
@@ -100,9 +160,14 @@ func decodeSearch(t *testing.T, res *mcp.CallToolResult) (ids []string, next str
 	return ids, out.NextCursor
 }
 
-// TestListToolsAreReadOnly pins the whole tool surface: exactly three tools,
-// both marked read-only. Adding a tool must be a conscious change of this test.
-func TestListToolsAreReadOnly(t *testing.T) {
+// writeTools are the tools allowed to change data. Every other tool must say
+// ReadOnlyHint. Adding a writing tool must be a conscious change of this test.
+var writeTools = map[string]bool{"set_cart_quantity": true, "remove_from_cart": true}
+
+// TestListToolsPinsTheSurface pins the whole tool surface: exactly six tools,
+// two of which write, and every annotation. Adding a tool must be a
+// conscious change of this test.
+func TestListToolsPinsTheSurface(t *testing.T) {
 	cs := connect(t, seededService(), discardLogger())
 	res, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
@@ -111,17 +176,33 @@ func TestListToolsAreReadOnly(t *testing.T) {
 	var names []string
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-			t.Errorf("%s is not marked read-only", tool.Name)
-			continue
-		}
-		if open := tool.Annotations.OpenWorldHint; open == nil || *open {
-			t.Errorf("%s must say OpenWorldHint=false (the catalog is a closed domain)", tool.Name)
-		}
+		checkAnnotations(t, tool)
 	}
 	slices.Sort(names) // the order of tools is not part of the contract
-	if got := strings.Join(names, ","); got != "get_product,list_in_stock_products,search_products" {
-		t.Errorf("tools = %s, want get_product, list_in_stock_products and search_products only", got)
+	want := "get_product,list_in_stock_products,remove_from_cart,search_products,set_cart_quantity,view_cart"
+	if got := strings.Join(names, ","); got != want {
+		t.Errorf("tools = %s, want %s", got, want)
+	}
+}
+
+// checkAnnotations fails t when tool is a read tool without ReadOnlyHint, a
+// writing tool with it, a tool that is not marked closed-world, or a writing
+// tool that is not idempotent.
+func checkAnnotations(t *testing.T, tool *mcp.Tool) {
+	t.Helper()
+	a := tool.Annotations
+	if a == nil {
+		t.Errorf("%s has no annotations", tool.Name)
+		return
+	}
+	if a.ReadOnlyHint == writeTools[tool.Name] {
+		t.Errorf("%s: ReadOnlyHint = %v, but writing = %v", tool.Name, a.ReadOnlyHint, writeTools[tool.Name])
+	}
+	if writeTools[tool.Name] && !a.IdempotentHint {
+		t.Errorf("%s replaces a value, so it must say IdempotentHint", tool.Name)
+	}
+	if open := a.OpenWorldHint; open == nil || *open {
+		t.Errorf("%s must say OpenWorldHint=false (the marketplace is a closed domain)", tool.Name)
 	}
 }
 
@@ -383,43 +464,50 @@ const listToolsBody = `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}
 // and DELETE are 405 (no session to resume or end), a foreign Host is refused
 // (DNS rebinding) and so is a cross-site browser request.
 func TestHTTPStateless(t *testing.T) {
-	h := mcpapi.NewHandler(seededService(), discardLogger())
+	f := newFixture(t, seededService(), discardLogger())
+	h := mcpapi.NewHandler(f.deps, f.logger)
+	asAgent := map[string]string{"Authorization": "Bearer " + f.token(t, allScopes...)}
 
-	if rec := post(t, h, listToolsBody, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "search_products") {
+	if rec := post(t, h, listToolsBody, asAgent); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "search_products") {
 		t.Errorf("POST tools/list = %d %s, want 200 with search_products", rec.Code, rec.Body.String())
 	}
 	for _, method := range []string{http.MethodGet, http.MethodDelete} {
 		req := httptest.NewRequest(method, "http://127.0.0.1:8081/mcp", nil)
 		req.RemoteAddr = "127.0.0.1:50000"
+		req.Header.Set("Authorization", asAgent["Authorization"])
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("%s = %d, want 405", method, rec.Code)
 		}
 	}
-	if code := postToRealServer(t, h, "evil.example"); code != http.StatusForbidden {
+	if code := postToRealServer(t, h, "evil.example", asAgent["Authorization"]); code != http.StatusForbidden {
 		t.Errorf("foreign Host = %d, want 403", code)
 	}
-	if rec := post(t, h, listToolsBody, map[string]string{"Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {
+	crossSite := map[string]string{"Sec-Fetch-Site": "cross-site", "Authorization": asAgent["Authorization"]}
+	if rec := post(t, h, listToolsBody, crossSite); rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site = %d, want 403", rec.Code)
 	}
 }
 
 // TestHTTPBodyLimit checks that a body over the limit is refused with 413.
 func TestHTTPBodyLimit(t *testing.T) {
-	h := mcpapi.NewHandler(seededService(), discardLogger())
+	f := newFixture(t, seededService(), discardLogger())
+	h := mcpapi.NewHandler(f.deps, f.logger)
 	big := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"pad":"` + strings.Repeat("a", 70<<10) + `"}}`
-	if rec := post(t, h, big, nil); rec.Code != http.StatusRequestEntityTooLarge {
+	asAgent := map[string]string{"Authorization": "Bearer " + f.token(t, allScopes...)}
+	if rec := post(t, h, big, asAgent); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("70 KiB body = %d, want 413", rec.Code)
 	}
 }
 
 // postToRealServer sends a tools/list POST to h through a real loopback
-// listener, with the Host header set to host, and returns the status code. A
+// listener, with the Host header set to host and the Authorization header set
+// to authorization, and returns the status code. A
 // real listener is needed because the SDK finds out "this arrived on a
 // loopback address" from the connection, which httptest.NewRecorder does not
 // have.
-func postToRealServer(t *testing.T, h http.Handler, host string) int {
+func postToRealServer(t *testing.T, h http.Handler, host, authorization string) int {
 	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -428,6 +516,7 @@ func postToRealServer(t *testing.T, h http.Handler, host string) int {
 		t.Fatal(err)
 	}
 	req.Host = host
+	req.Header.Set("Authorization", authorization)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	resp, err := srv.Client().Do(req)

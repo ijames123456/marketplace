@@ -182,6 +182,7 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	const newUser = `{"email":"new@example.com","password":"correct horse battery staple"}`
 	const wrong = `{"email":"somchai@example.com","password":"wrong password entirely"}`
 	huge := `{"email":"` + strings.Repeat("a", 70_000) + `"}`
+	const grant = `{"name":"shopping helper","scopes":["products:read","cart:read"]}`
 
 	// covered records every "METHOD /path status" that a case really produced.
 	covered := map[string]bool{}
@@ -193,6 +194,7 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		"GET /healthz", "GET /products", "POST /products", "GET /products/{id}",
 		"POST /users", "POST /sessions", "DELETE /sessions/current", "GET /me",
 		"GET /cart", "PUT /cart/items/{product_id}", "DELETE /cart/items/{product_id}",
+		"POST /agent-tokens", "DELETE /agent-tokens/{id}",
 	} {
 		routes.Handle(p, http.NotFoundHandler())
 	}
@@ -273,6 +275,21 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		contractCase{name: "cart remove cross-site", handler: ok, method: "DELETE", target: "/cart/items/p1", cookie: cookie, fetchSite: "cross-site", want: 403},
 		contractCase{name: "cart remove broken storage", handler: cartDown, method: "DELETE", target: "/cart/items/p1", want: 500},
 		contractCase{name: "cart remove too slow", handler: cartHang, method: "DELETE", target: "/cart/items/p1", want: 503},
+
+		contractCase{name: "agent token create", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, cookie: cookie, want: 201},
+		contractCase{name: "agent token create malformed", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: `{`, cookie: cookie, want: 400},
+		contractCase{name: "agent token create without cookie", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, want: 401},
+		contractCase{name: "agent token create cross-site", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, cookie: cookie, fetchSite: "cross-site", want: 403},
+		contractCase{name: "agent token create too large", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: huge, cookie: cookie, want: 413},
+		contractCase{name: "agent token create wrong type", handler: ok, method: "POST", target: "/agent-tokens", contentType: "text/plain", body: `x`, cookie: cookie, want: 415},
+		contractCase{name: "agent token create invalid", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: `{"name":"","scopes":["root"]}`, cookie: cookie, want: 422},
+		contractCase{name: "agent token create broken storage", handler: authDown, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, cookie: anyCookie, want: 500},
+		contractCase{name: "agent token create too slow", handler: authHang, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, cookie: anyCookie, want: 503},
+		contractCase{name: "agent token delete", handler: ok, method: "DELETE", target: "/agent-tokens/at_1", cookie: cookie, want: 204},
+		contractCase{name: "agent token delete without cookie", handler: ok, method: "DELETE", target: "/agent-tokens/at_1", want: 401},
+		contractCase{name: "agent token delete cross-site", handler: ok, method: "DELETE", target: "/agent-tokens/at_1", cookie: cookie, fetchSite: "cross-site", want: 403},
+		contractCase{name: "agent token delete broken storage", handler: authDown, method: "DELETE", target: "/agent-tokens/at_1", cookie: anyCookie, want: 500},
+		contractCase{name: "agent token delete too slow", handler: authHang, method: "DELETE", target: "/agent-tokens/at_1", cookie: anyCookie, want: 503},
 
 		// Last: it ends the session that "me" uses.
 		contractCase{name: "logout cross-site", handler: ok, method: "DELETE", target: "/sessions/current", cookie: cookie, fetchSite: "cross-site", want: 403},

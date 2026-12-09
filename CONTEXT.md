@@ -31,10 +31,12 @@ A marketplace that people (web) and AI agents (MCP) can use safely. Risk increas
 | **Tool** | A read-only action the model may ask for; code checks and runs it (`agent/`) |
 | **Tool call / Tool result** | The model's request / what code sends back, possibly an error |
 | **Chat stream / Chat event** | One answer sent as Server-Sent Events / one frame of it: `text`, `reset`, `tool`, `done` or `error` (`agent/`) |
-| **MCP server / MCP tool** | The adapter that lets an MCP host call the catalog; one tool is one read-only action (`mcpapi/`) |
+| **MCP server / MCP tool** | The adapter that lets an MCP host call the catalog and the owner's cart; one tool is one action, and each names the scope it needs (`mcpapi/`) |
 | **Stateless (MCP)** | Every MCP request stands alone; the server keeps no session |
+| **Agent token** | A bearer token a logged-in user issues for an agent: `mkt_at_` + 256 random bits, 30 days, a name, one or more scopes; only its SHA-256 is stored (`auth/`) |
+| **Scope** | One permission of an agent token from a closed set: `products:read`, `cart:read`, `cart:write` |
 
-Order, Payment, Approval and Agent Token are not in the code yet. Define them when work on them starts.
+Order, Payment and Approval are not in the code yet. Define them when work on them starts.
 
 ## Domain rules
 - Name must not be blank and is at most 200 characters; Description at most 2000; search query at most 100 (characters, not bytes).
@@ -56,19 +58,22 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - Model output is untrusted input. Never log the user's text or the model's answer.
 - The chat endpoint needs a logged-in user (checked through `GET /me`), listens on loopback only, and answers one question per request with no memory. A stream ends with exactly one `done` or `error` event; an error event carries a fixed code, never exception text. The page shows the answer as plain text.
 
-- MCP (`-mcp-addr`) listens on loopback only and has read-only tools (`search_products`, `list_in_stock_products`, `get_product`) until agent tokens exist. A bad call is a tool error with a field message; any other failure shows a fixed sentence and is logged. Tool results carry no product description.
+- Only a logged-in session issues an agent token (`POST /agent-tokens`); the token is shown once. Scopes: at least one, only known names, stored sorted; the name is 1–100 characters. Revoking deletes the row and works on the next request. Another user's revoke does nothing and still answers 204. An agent token is never accepted by the REST API, so an agent cannot issue tokens or widen its own scopes.
+- MCP (`-mcp-addr`) needs `Authorization: Bearer <agent token>` on every request (401 otherwise) and listens on loopback only, because the token travels without TLS. Every tool checks its scope in code: `search_products`, `list_in_stock_products`, `get_product` need `products:read`; `view_cart` needs `cart:read`; `set_cart_quantity` and `remove_from_cart` need `cart:write`. A missing scope is a tool error, not HTTP 403. `ReadOnlyHint` is a hint, never a permission.
+- Cart tools act on the cart of the token's owner; no tool takes a user ID or a cart ID (the token is the handle). The agent therefore writes into the same cart the person sees on the web. `set_cart_quantity` replaces the quantity, so it needs no Idempotency-Key.
+- A bad MCP call is a tool error with a field message; any other failure shows a fixed sentence and is logged. If the token check itself fails, the client gets a fixed text. Tool results carry no product description.
 
 ## Layer boundaries
 
 | Package (under `api/`) | Owns | Must not |
 |---|---|---|
 | `internal/catalog` | Domain, validation, use cases | Know about HTTP or the database |
-| `internal/auth` | Users, passwords, sessions | Know about HTTP, cookies, the database or the catalog |
+| `internal/auth` | Users, passwords, sessions, agent tokens and scopes | Know about HTTP, cookies, MCP, the database or the catalog |
 | `internal/cart` | Cart rules and use cases; reads products through `catalog.Service` | Know about HTTP, the database or auth |
 | `internal/httpapi` | Routing and middleware | Hold business rules |
 | `internal/httpapi/products`, `internal/httpapi/accounts`, `internal/httpapi/carts` | HTTP ↔ Service translation, one package per domain | Hold business rules or import each other |
 | `internal/httpapi/httpx` | Shared Problem, decoding, responses, error → status | Hold business rules or import the handler packages |
-| `internal/mcpapi` | MCP tools ↔ Service translation, like `httpapi` | Hold business rules; import `httpapi`, `postgres` or a Repository |
+| `internal/mcpapi` | MCP tools ↔ Service translation, like `httpapi`; the bearer check and scope check | Hold business rules; import `httpapi`, `postgres` or a Repository |
 | `internal/cursor` | The opaque pagination cursor shared by REST and MCP | Know about HTTP, MCP or the database |
 | `internal/postgres` | SQL, and mapping driver errors to domain errors | Expose pgx types to Service or handlers |
 | `cmd/api` | Wiring, timeouts, graceful shutdown | |
@@ -77,8 +82,8 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 A new adapter (such as MCP) calls the Service, never the Repository or the database directly.
 
 ## Planned direction (not built)
-- Agents use a scoped token (awaiting approval). Humans already use a session cookie.
-- The MCP server is written in Go (approved 2026-12-09); cart tools and agent-token checks come next.
+- Agents use a scoped token and humans a session cookie (both built; the token design awaits approval).
+- The MCP server is written in Go (approved 2026-12-09). It listens on loopback until it is served over TLS.
 - Payment uses a sandbox only; never real money.
 - The LLM provider is Anthropic (chosen 2026-12-09). Ollama and Gemini (free tier) can stand in during development with `AGENT_PROVIDER`; they are untested against the real services.
 

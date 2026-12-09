@@ -10,9 +10,10 @@ import (
 // the process exits.
 type MemoryRepository struct {
 	mu       sync.RWMutex
-	users    map[string]User    // by ID
-	idByMail map[string]string  // email -> ID
-	sessions map[string]Session // by string(TokenHash)
+	users    map[string]User       // by ID
+	idByMail map[string]string     // email -> ID
+	sessions map[string]Session    // by string(TokenHash)
+	agents   map[string]AgentToken // by string(TokenHash)
 }
 
 // Compile-time check that the interface is satisfied.
@@ -24,6 +25,7 @@ func NewMemoryRepository() *MemoryRepository {
 		users:    map[string]User{},
 		idByMail: map[string]string{},
 		sessions: map[string]Session{},
+		agents:   map[string]AgentToken{},
 	}
 }
 
@@ -94,5 +96,51 @@ func (r *MemoryRepository) DeleteSession(ctx context.Context, tokenHash []byte) 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.sessions, string(tokenHash))
+	return nil
+}
+
+// CreateAgentToken stores t. It returns ErrNotFound for an unknown user, ctx's
+// error, or nil.
+func (r *MemoryRepository) CreateAgentToken(ctx context.Context, t AgentToken) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.users[t.UserID]; !ok {
+		return ErrNotFound
+	}
+	r.agents[string(t.TokenHash)] = t
+	return nil
+}
+
+// AgentByTokenHash returns the token that is still valid at now, ErrNotFound,
+// or ctx's error.
+func (r *MemoryRepository) AgentByTokenHash(ctx context.Context, tokenHash []byte, now time.Time) (AgentToken, error) {
+	if err := ctx.Err(); err != nil {
+		return AgentToken{}, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	t, ok := r.agents[string(tokenHash)]
+	if !ok || !t.ExpiresAt.After(now) {
+		return AgentToken{}, ErrNotFound
+	}
+	return t, nil
+}
+
+// DeleteAgentToken removes token id when userID owns it. It returns ctx's
+// error or nil.
+func (r *MemoryRepository) DeleteAgentToken(ctx context.Context, userID, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for k, t := range r.agents {
+		if t.ID == id && t.UserID == userID {
+			delete(r.agents, k)
+		}
+	}
 	return nil
 }

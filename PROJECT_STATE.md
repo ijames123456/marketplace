@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 19 MCP Server แบบอ่านอย่างเดียว
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 20 Agent Token, Scope และ Cart Tools
 
 ## Current
 - Week: 5
 - Phase: MCP
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 เสร็จ; บทที่ 18 เสร็จ (merge แล้วใน PR #29); บทที่ 19 พร้อมเรียน (ยังไม่ push)
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 เสร็จ; บทที่ 18 เสร็จ (merge แล้วใน PR #29); บทที่ 19 เสร็จ (PR #31); บทที่ 20 พร้อมเรียน (ยังไม่ push)
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -27,7 +27,14 @@
 | 2026-12-05 | PostgreSQL 16 สำหรับ dev; migration เป็น SQL + `scripts/migrate.sh` (forward-only) | ซัพพอร์ตถึง 2028-11; ก่อน W8 พิจารณา golang-migrate/goose | รออนุมัติ |
 | 2026-12-05 | integration test ใช้ DB ชื่อลงท้าย `_test` เท่านั้น (TRUNCATE) | กันลบข้อมูลพัฒนา | อนุมัติ (ในโค้ด) |
 | 2026-12-01 | Human: Session Cookie | เร็วและปลอดภัยพอสำหรับ MVP | อนุมัติ 2026-12-08 (ผู้เรียนเลือกเป็นหัวข้อบทที่ 11) |
-| 2026-12-01 | Agent: Scoped Token | เร็วและปลอดภัยพอสำหรับ MVP | รออนุมัติ |
+| 2026-12-01 | Agent: Scoped Token | เร็วและปลอดภัยพอสำหรับ MVP | รออนุมัติ (สร้างแล้วในบทที่ 20 ตามแถวด้านล่าง) |
+| 2026-12-09 | Agent token: `mkt_at_`+256 บิต, เก็บ SHA-256 อย่างเดียว, ID `at_`+128 บิต, อายุ 30 วันตายตัว, scope ชุดปิด `products:read`/`cart:read`/`cart:write` (ต้องมีอย่างน้อยหนึ่ง); ยกเลิกด้วยการลบแถว (`WHERE id AND user_id`); migration 0005 `agent_tokens` | token ทึบยกเลิกได้ทันที; ฐานข้อมูลหลุดก็ใช้ไม่ได้; ไม่มี CHECK ของชื่อ scope ในฐานข้อมูล | รออนุมัติ |
+| 2026-12-09 | `POST /agent-tokens` / `DELETE /agent-tokens/{id}` ใช้ session cookie เท่านั้น; REST ไม่รับ bearer; แสดง token ครั้งเดียว + `no-store`; DELETE ตอบ 204 เสมอ | agent ออก token เองหรือขยาย scope ไม่ได้; ไม่บอกว่า token ของคนอื่นมีอยู่ | รออนุมัติ |
+| 2026-12-09 | MCP ต้องมี bearer ทุก request ผ่าน `RequireBearerToken` ของ SDK (ไม่เขียนเอง); verifier ซ่อน error ภายใน (SDK จะส่ง `err.Error()` พร้อม 500 ถ้าไม่ห่อ `ErrInvalidToken`); ยังฟังเฉพาะ loopback (เหตุผลใหม่: ไม่มี TLS) | เฉพาะ middleware ของ SDK ที่ใส่ TokenInfo ให้ tool; กันรั่วชื่อตาราง | รออนุมัติ |
+| 2026-12-09 | ทุก tool ตรวจ scope ในโค้ด (`requireScope`, fail closed); scope ขาด = tool error ไม่ใช่ 403; tool ของบทที่ 19 ต้องมี `products:read` (breaking สำหรับผู้เรียก loopback เดิม); `tools/list` โชว์ทุก tool | model อ่าน tool error ได้; ไม่มี tool ที่เปิดโดยไม่ตรวจ | รออนุมัติ |
+| 2026-12-09 | ไม่มี `cart_id`: handle ของ MCP แบบ stateless = bearer token, tool ตะกร้าไม่รับ user ID/cart ID; ชื่อ tool `set_cart_quantity` (แทนที่จำนวน) แทน `add_to_cart` ของ roadmap; agent เขียนลงตะกร้าใบเดียวกับที่คนเห็นบนเว็บ | หนึ่งตะกร้าต่อผู้ใช้ จึง `cart_id` = `user_id`; ลดช่อง IDOR; ชื่อต้องตรงพฤติกรรม | รออนุมัติ |
+| 2026-12-09 | `auth.Repository` เพิ่ม `CreateAgentToken`/`AgentByTokenHash`/`DeleteAgentToken` (breaking change); `mcpapi.NewHandler`/`NewServer` รับ `Deps{Catalog, Cart, Auth}`; test ของ MCP ใช้ HTTP จริง + `StreamableClientTransport` | หนึ่ง store ต่อ domain; in-memory pipe ไม่มี token | ทำแล้ว (รออนุมัติการออกแบบ) |
+| 2026-12-09 | เลื่อน MCP Inspector และ client จริงไปบทที่ 21 | ยังไม่รู้ว่า client ตัวไหนรองรับ spec 2026-07-28 แบบ stateless ต้องมีบันทึกทดสอบของมันเอง | รออนุมัติ |
 | 2026-12-08 | argon2id (m=19 MiB, t=2, p=1, รูปแบบ PHC); รหัส 15–128 ตัวอักษร | ค่าขั้นต่ำของ OWASP/NIST (ไม่ได้เปิดเอกสารตรวจใน session) | รออนุมัติ |
 | 2026-12-08 | token สุ่ม 32 ไบต์ เก็บเฉพาะ SHA-256; cookie `__Host-session` HttpOnly/Secure/SameSite=Lax; อายุ 7 วันไม่ต่ออายุ | ฐานข้อมูลหลุดก็ใช้ login ไม่ได้ | รออนุมัติ |
 | 2026-12-08 | กัน CSRF ด้วย `http.CrossOriginProtection` ตอบ 403 Problem; สมัครแล้วไม่ login อัตโนมัติ | ไม่ต้องมี CSRF token | รออนุมัติ |
@@ -134,6 +141,9 @@
 
 - [x] บทที่ 19 MCP Server แบบอ่านอย่างเดียว (lessons/w5-19-mcp-readonly-server.md): `internal/mcpapi` (3 tool), `internal/cursor`, flag `-mcp-addr` — gofmt, vet, golangci-lint v2.15.0 (0 issues), `go test -count=1 ./...` ผ่าน; govulncheck ไม่พบช่องโหว่ที่เรียกใช้ (3 รายการใน x/crypto เดิม); curl กับ server จริง (memory store): tools/list, ค้นหา, limit=500 → isError, GET 405, Host แปลก 403, 0.0.0.0 ถูกปฏิเสธ; ผล review ของ Opus ใน PR #31 แก้แล้ว: เปิดพอร์ตทั้งสองก่อนรับงาน (`listenAll`) และปิดพร้อมกัน (`shutdownAll`), จับ panic ใน tool (SDK ไม่จับ จะทำให้ process ตาย), `OpenWorldHint: false`, แก้บทเรียนที่ว่า schema ไม่ผ่านเป็น protocol error (จริง ๆ เป็น tool error), test เข้มขึ้น, ห้าม `-mcp-addr` ใช้พอร์ตเดียวกับ `-addr` (Windows bind พอร์ตซ้ำได้ ไม่ได้ทดสอบจริง), log stack ของ panic; review ซ้ำแล้วไม่พบบั๊กใหม่; **ไม่ได้รัน `-race` และ integration test; ไม่ได้ลอง MCP Inspector หรือ host จริง**
 - [x] Exercise บทที่ 19 (`list_in_stock_products`) และ Knowledge Check — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026)
+
+- [x] บทที่ 20 Agent Token, Scope และ Cart Tools (lessons/w5-20-agent-token-cart-tools.md; branch `worktree-lesson-20-agent-token-cart-tools`): `auth/agent.go`, migration 0005, `POST`/`DELETE /agent-tokens`, bearer + scope check ใน `mcpapi`, tool `view_cart` และ `set_cart_quantity`, openapi.yaml, README, CONTEXT.md — gofmt, vet, golangci-lint v2.15.0 (0 issues), `go test -count=1 ./...`, integration test กับ PostgreSQL 16 (port 5433, migration 0005 ใช้กับ `marketplace_test` แล้ว) และ `-race -count=1` (docker + ฐานข้อมูล) ผ่าน; curl กับ server จริง (memory store): ไม่มี token 401, token แค่ `cart:read` เรียก `set_cart_quantity` ได้ tool error, token `cart:write` เพิ่มของแล้ว `GET /cart` เห็นเหมือนกัน, agent token เรียก `POST /agent-tokens` 401; **ไม่ได้รัน govulncheck, ไม่ได้ push (CI ยังไม่รัน), ยังไม่ได้ review โค้ด, ไม่ได้ลอง MCP Inspector/client จริง, ไม่ได้ลองกับ `-store postgres` ทั้งระบบ (ทดสอบ repository กับ PostgreSQL แล้ว)**
+- [x] Exercise บทที่ 20 (`remove_from_cart`) และ Knowledge Check — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026; ครั้งแรกถูกระบบสิทธิ์ปฏิเสธ ผู้เรียนสั่งซ้ำ); gofmt, vet, golangci-lint (0 issues), `go test -count=1 ./...` ผ่าน; หลังเพิ่ม tool นี้รัน integration test บนเครื่อง (port 5433) และ `-race -count=1` ใน docker + ฐานข้อมูลซ้ำแล้ว ผ่านทุกแพ็กเกจ (ไม่ได้รัน `-count=10`)
 - [x] ลอง Gemini จริงและหน้า `/chat` ตอนโดน 429 (9 ธ.ค. 2026, หลัง PR #29): Chrome headless, API/agent/Vite บนพอร์ตส่วนตัว 18080/18090/15173 (ไม่แตะ process ของผู้เรียน); Gemini ตอบถูกและเรียก tool ได้; log เห็น `model retry attempt=2 status=429 wait=0.9`; Gemini 429 ไม่มี `Retry-After` หรือ header limit; rate limit ของเราขึ้นข้อความ, นับถอยหลัง 44→41 วินาที, ปุ่มถามและลองใหม่ปิดแล้วเปิดเมื่อครบ; ไม่ได้ลอง Firefox, Safari, screen reader, Anthropic
 - [x] แก้ backoff ของ 429 ที่ไม่มี `Retry-After` (branch `worktree-retry-429-floor`): full jitter รอแค่ 0.1–0.9 วินาที ลองครบ 3 ครั้งใน ~1 วินาที จึงเพิ่ม `RATE_LIMIT_FLOOR` 5 วินาที (`RetryPolicy.rate_limit_floor`) บวก jitter เดิม ใช้เฉพาะ 429 ที่ไม่มี header (รอ 5–6 แล้ว 5–7 วินาที); 503 และ `Retry-After` (สั้นหรือยาวกว่า floor ก็เชื่อ header) ไม่เปลี่ยน; กรณีแย่สุด 6+7 วินาทีอยู่ใน deadline 20 วินาทีเมื่อ call เร็ว (call ช้าหรือ tool round ก่อนหน้าใช้ deadline หมดได้ — มี test); หลัง sleep เรียก `on_retry` (ping) อีกครั้งก่อนส่ง request ที่เสียเงิน — ตรวจแบบพยายามที่สุด: การเขียนครั้งแรกหลังเบราว์เซอร์ปิดมักสำเร็จ (วิเคราะห์จาก TCP ไม่ได้ลองกับ socket จริง) เบราว์เซอร์ที่ปิดระหว่างรอจึงอาจถูกรู้ช้าไป 1 ครั้งเขียน หลังส่ง request ไปแล้ว; ทางแก้จริงคือ peek socket (`select` + `MSG_PEEK`) ยังไม่ทำ; ผลของ review ใน PR #30 แก้แล้ว; ruff format/check และ pytest 280 ผ่าน 1 skip; **ยังไม่ได้ลองกับ Gemini จริงหลังแก้**, floor 5 วินาทีเป็นค่าเดา อาจยังไม่พอกับ limit ที่นับเป็นนาที; ข้อแลกเปลี่ยน: คำถามที่โดน 429 ถือ slot (จาก 2) นานขึ้นเป็น ~11–13 วินาที ถ้าสองคนโดนพร้อมกัน คนอื่นได้ 503 ช่วงนั้น; Gemini น่าจะใส่คำใบ้ (`retryDelay`) ไว้ใน JSON body ไม่ใช่ header — ยังไม่ได้ตรวจกับ endpoint แบบ OpenAI-compatible และโค้ดอ่านแค่ header
 
@@ -168,14 +178,15 @@
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
-- MCP server: ไม่มี login/scope และไม่มี rate limit (ปลอดภัยเพราะฟังเฉพาะ loopback เท่านั้น); ยังไม่ทราบว่า MCP client ตัวไหนรองรับ spec 2026-07-28 แบบ stateless; SDK v1.9.1 เพิ่ม dependency ทางอ้อมหลายตัว (jsonschema-go, golang-jwt, x/oauth2, segmentio/encoding, x/time) ที่ยังไม่ได้ตรวจใบอนุญาต/ประวัติ
+- Agent token (บทที่ 20): ไม่มีหน้าเว็บและไม่มี `GET /agent-tokens` (ดูรายการไม่ได้ ต้องจำ `id`), ไม่จำกัดจำนวน token ต่อผู้ใช้, token หมดอายุไม่ถูกลบ, ไม่มี rate limit และ audit log (W6), 401 ที่ไม่มี token ไม่มี `WWW-Authenticate`, `tools/list` โชว์ tool ที่ token ใช้ไม่ได้, ทุก request ของ MCP ค้นฐานข้อมูลหนึ่งครั้ง, agent เขียนลงตะกร้าใบเดียวกับที่คนเห็น; ต้องรัน `scripts/migrate.sh` (migration 0005) กับฐานข้อมูล dev เดิมก่อนใช้ `-store postgres`; expiry ที่ SDK เห็น (+1 นาที) ไม่ใช่วันหมดอายุจริง (Service ตรวจแล้วใน request เดียวกัน)
+- MCP server: ไม่มี rate limit; ยังไม่ทราบว่า MCP client ตัวไหนรองรับ spec 2026-07-28 แบบ stateless (client ของ SDK เองคุยได้ ยืนยันใน test); SDK v1.9.1 เพิ่ม dependency ทางอ้อมหลายตัว (jsonschema-go, golang-jwt, x/oauth2, segmentio/encoding, x/time) ที่ยังไม่ได้ตรวจใบอนุญาต/ประวัติ
 - govulncheck พบ GO-2026-5932/6354/6355 ใน golang.org/x/crypto v0.55.0 (โค้ดไม่เรียก); ตรวจว่ามีรุ่นที่แก้แล้วที่ใช้ได้กับ go directive ปัจจุบันหรือไม่
 - agent/ เรียก Gemini จริงแล้ว (`gemini-3.5-flash-lite`, บทที่ 18: ตอบถูก, retry ทำงานกับ 429, Gemini ไม่ส่ง `Retry-After`) แต่ **ยังไม่เคยเรียก Anthropic จริง**: ไม่ยืนยันว่า request ถูกรับ, `Retry-After`/529 จริงเป็นอย่างไร, หรือ model แปลไทยถูก (กับ haiku โค้ดไม่ส่ง fallbacks เพราะเอกสาร SDK ว่าไม่มีผล)
 - `price_satang` ไม่มี index
 - assistant ขอหน้าถัดไปไม่ได้ และไม่ตรวจว่าราคาในคำตอบตรงกับผล tool
 - ชื่อสินค้ามาจากผู้ใช้คนใดก็ได้ จึงใส่คำสั่งแฝงให้ model ได้
 - คำตอบของ model พิมพ์ออกจอโดยไม่กรอง control character
-- ฐานข้อมูล `marketplace_test` ใน container `api-db-1` ยังไม่มี migration 0004 (integration test ล้มจนกว่าจะรัน migrate.sh)
+- ฐานข้อมูล `marketplace_test` ใน container `api-db-1` มี migration ถึง 0005 แล้ว (ตรวจ 9 ธ.ค. 2026); ฐานข้อมูล dev `marketplace` ไม่ได้ตรวจ
 - ชื่อสินค้าเป็นอังกฤษ คำค้นไทยจึงไม่เจอ
 - chat server: ผู้ใช้หนึ่งคนได้ทีละคำถาม (429) แต่ไม่มี rate limit ต่อเวลา; กด Stop แล้วถามใหม่ทันทีอาจโดน 429 จน server รู้ว่า connection เก่าหลุด; test ของ 429 ไม่ได้พิสูจน์ race (ไม่ได้ยิงพร้อมกันจริง); ไม่มี deadline รวมต่อ request; เบราว์เซอร์ที่หลุดตอน model คิดเงียบ ๆ ยังเสียเงินจนถึง event ถัดไป (เพดาน `max_tokens` × `MAX_MODEL_CALLS`); `http.server` ไม่ทำมาให้ใช้บนอินเทอร์เน็ต; event จริงของ `claude-opus-5-5` และ Vite proxy กับ stream จริงยังไม่ยืนยัน (ทดสอบแค่กับ model ปลอม)
 - chat server: ตอบปฏิเสธเร็ว (เช่น 413) โดยไม่อ่าน body ที่เหลือ อาจทำให้ client ได้ RST แทนที่จะเห็น status; ยอมรับได้เพราะ listen เฉพาะ loopback
@@ -249,14 +260,15 @@
 | lessons/w4-17-streaming-chat.md | บทที่ 17 |
 | lessons/w4-18-retry-ratelimit-adapter.md | บทที่ 18 |
 | lessons/w5-19-mcp-readonly-server.md | บทที่ 19 |
-| api/internal/mcpapi/, api/internal/cursor/ | MCP adapter (tool ↔ catalog.Service); cursor ที่ REST และ MCP ใช้ร่วมกัน |
+| lessons/w5-20-agent-token-cart-tools.md | บทที่ 20 |
+| api/internal/mcpapi/, api/internal/cursor/ | MCP adapter (tool ↔ Service, bearer check, scope check); cursor ที่ REST และ MCP ใช้ร่วมกัน |
 | agent/ | Python: SearchPlan, assistant ที่ค้นสินค้าผ่าน tool calling และ chat server (`server.py`, `session.py`, `chat_events.py`) |
 | web/src/chat/, web/src/api/chat.ts | หน้า `/chat`: อ่าน stream, state, ข้อความ error |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |
 | web/src/cart/ | หน้าตะกร้า, ปุ่มใส่ตะกร้า, useCart |
 | web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |
 | web/tests/ | test ของ web (โครง folder ตาม web/src) และ test-utils.tsx |
-| api/internal/auth/ | user, รหัสผ่าน, session; authtest = contract suite |
+| api/internal/auth/ | user, รหัสผ่าน, session, agent token + scope; authtest = contract suite |
 | api/openapi.yaml | สัญญา REST API (OpenAPI 3.1.0) |
 | api/internal/postgres/ | PostgresRepository (pgx), escape LIKE, integration test |
 | api/internal/catalog/repotest/ | contract suite ที่ทุก Repository ต้องผ่าน |
