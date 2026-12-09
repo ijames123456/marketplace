@@ -52,7 +52,7 @@ export function UserMenu() {
  * @param props.user - who is logged in
  * @returns the email, the button and any logout error
  */
-function SignedIn({ user }: { user: User }) {
+function SignedIn({ user }: Readonly<{ user: User }>) {
   const t = useMessages();
   const { logOut } = useAuth();
   const [pending, setPending] = useState(false);

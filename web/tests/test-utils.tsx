@@ -53,7 +53,7 @@ type Handler = (params: URLSearchParams, path: string, init?: RequestInit) => Re
  */
 export function stubFetch(handler: Handler, me: () => Response = nobody) {
   const mock = vi.fn(async (url: string, init?: RequestInit) => {
-    const { searchParams, pathname } = new URL(url, "http://x");
+    const { searchParams, pathname } = new URL(url, "https://x");
     return handler(searchParams, pathname, init);
   });
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url === "/api/me" ? me() : mock(url, init)));

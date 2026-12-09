@@ -29,13 +29,13 @@ export const outlineButton = `min-h-10 rounded-lg border border-indigo-600 bg-wh
 export function Loading() {
   const t = useMessages();
   return (
-    <p role="status" className="py-8 text-center text-stone-600 dark:text-stone-400">
+    <output className="block py-8 text-center text-stone-600 dark:text-stone-400">
       <span
         aria-hidden="true"
         className="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent align-middle motion-reduce:animate-none"
       />
       {t.loading}
-    </p>
+    </output>
   );
 }
 
@@ -45,7 +45,7 @@ export function Loading() {
  * @param props.onRetry - called when the user asks to retry
  * @returns an alert box
  */
-export function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
+export function LoadError({ error, onRetry }: Readonly<{ error: string; onRetry: () => void }>) {
   const t = useMessages();
   return (
     <div role="alert" className={`${alertBox} mt-4 flex flex-wrap items-center justify-between gap-3`}>
@@ -62,7 +62,7 @@ export function LoadError({ error, onRetry }: { error: string; onRetry: () => vo
  * @param props.children - the message (children is Vue's default slot)
  * @returns a centered box
  */
-export function Notice({ children }: { children: ReactNode }) {
+export function Notice({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className="rounded-xl border border-dashed border-stone-300 dark:border-stone-700 p-8 text-center text-stone-600 dark:text-stone-400">
       {children}

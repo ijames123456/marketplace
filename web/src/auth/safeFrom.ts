@@ -2,7 +2,7 @@
 // without this check it could send the user to another site (an open redirect).
 
 // Pages that only make sense before logging in.
-const forms = ["/login", "/register"];
+const forms = new Set(["/login", "/register"]);
 
 /**
  * Picks where to go after login.
@@ -41,5 +41,5 @@ function parsePath(from: string): URL | null {
 function isForm(pathname: string): boolean {
   // The lookbehind lets a match start only at the first slash of a run. Without it
   // the engine retries from every slash, which is quadratic on a long run.
-  return forms.includes(pathname.toLowerCase().replace(/(?<!\/)\/+$/, ""));
+  return forms.has(pathname.toLowerCase().replace(/(?<!\/)\/+$/, ""));
 }

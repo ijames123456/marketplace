@@ -7,7 +7,7 @@ import type { Messages } from "./messages";
  * @returns err.message for an Error, otherwise String(err)
  */
 export function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  return err instanceof Error ? err.message : String(err); // NOSONAR S6551: the API client throws only Error objects
 }
 
 /**
