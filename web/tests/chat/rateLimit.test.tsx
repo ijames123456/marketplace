@@ -49,6 +49,13 @@ test("a rate limit shows the wait, counts down, and holds the buttons", async ()
   expect(isDisabled("ถาม")).toBe(true);
   expect(isDisabled("ลองใหม่")).toBe(true);
 
+  // The "3" above comes from the first render, which can be seen before the countdown's effect
+  // has started its interval: React runs a passive effect as its own scheduled task, and this
+  // test can get ahead of that task on a slow machine. It then moved the clock first, so the
+  // interval began after the move, never ticked, and the text stayed "3". Wait for the one
+  // fake timer (the interval) to exist before moving the clock. vi.waitFor, not testing-library's
+  // waitFor: that one starts a setInterval of its own, which is faked here and would count too.
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
   await act(async () => {
     vi.advanceTimersByTime(1000);
   });
