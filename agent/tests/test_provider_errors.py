@@ -152,6 +152,41 @@ def test_transport_errors_do_not_show_the_url() -> None:
     assert str(caught.value) == "model API unreachable: ReadTimeout"
 
 
+def test_invalid_url_is_reported_as_unreachable() -> None:
+    """InvalidURL is not an HTTPError, so it needs its own branch."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.InvalidURL("http://secret-host:abc")
+
+    http = httpx2.Client(transport=httpx2.MockTransport(handler))
+
+    with pytest.raises(LLMError) as caught:
+        ChatClient("https://x.test/v1", "k", http).create(
+            model="m", max_tokens=1, system="s", messages=[]
+        )
+
+    assert str(caught.value) == "model API unreachable: InvalidURL"
+
+
+@pytest.mark.parametrize("body", [b"\xff\xfe", b"[" * 100000])
+def test_undecodable_answers_raise_invalid_output(body: bytes) -> None:
+    """Bytes that are not UTF-8, or JSON nested too deep, do not crash or leak.
+
+    Args:
+        body: a response body that cannot be decoded.
+    """
+    http = httpx2.Client(
+        transport=httpx2.MockTransport(lambda r: httpx2.Response(200, content=body))
+    )
+
+    with pytest.raises(InvalidOutputError) as caught:
+        ChatClient("https://x.test/v1", "k", http).create(
+            model="m", max_tokens=1, system="s", messages=[]
+        )
+
+    assert str(caught.value) == "the model API answer is not JSON"
+
+
 def test_non_json_answer_raises_invalid_output() -> None:
     """A 200 with a body that is not JSON is reported, not raised raw."""
     http = httpx2.Client(

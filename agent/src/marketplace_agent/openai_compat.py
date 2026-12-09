@@ -362,6 +362,9 @@ class ChatClient:
         if not response.is_success:
             raise LLMError(f"model API returned {response.status_code}")
         try:
-            return parse_reply(response.json())
-        except json.JSONDecodeError:
+            data = response.json()
+        except (ValueError, RecursionError):
+            # ValueError covers bad JSON and bytes that are not UTF-8; RecursionError, deep
+            # nesting. Neither message is passed on: both can quote the body.
             raise InvalidOutputError("the model API answer is not JSON") from None
+        return parse_reply(data)
