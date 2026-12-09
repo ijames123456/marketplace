@@ -18,6 +18,7 @@ from marketplace_agent.config import (
     BACKOFF_CAP,
     MAX_RETRY_AFTER,
     MODEL_ATTEMPTS,
+    RATE_LIMIT_FLOOR,
     RETRY_DEADLINE,
 )
 from marketplace_agent.openai_compat import LLMError, parse_retry_after
@@ -39,6 +40,7 @@ class RetryPolicy:
         cap: the largest wait ceiling.
         deadline: seconds after the first call by which the last wait must end.
         max_retry_after: a Retry-After above this is not obeyed; we give up instead.
+        rate_limit_floor: least seconds to wait after a 429 that carries no Retry-After.
     """
 
     attempts: int = MODEL_ATTEMPTS
@@ -46,6 +48,7 @@ class RetryPolicy:
     cap: float = BACKOFF_CAP
     deadline: float = RETRY_DEADLINE
     max_retry_after: float = MAX_RETRY_AFTER
+    rate_limit_floor: float = RATE_LIMIT_FLOOR
 
 
 @dataclass(frozen=True)
@@ -148,7 +151,8 @@ def _server_wait(details: Transient, delay: float, policy: RetryPolicy) -> float
         The wait, or None when the provider asks for more than we are willing to sleep.
     """
     if details.retry_after is None:
-        return delay
+        # A 429 with no hint: a jitter of a few tenths of a second would only hit the limit again.
+        return max(delay, policy.rate_limit_floor) if details.status == 429 else delay
     if details.retry_after > policy.max_retry_after:
         return None
     return max(delay, details.retry_after)

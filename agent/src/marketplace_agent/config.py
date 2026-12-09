@@ -38,6 +38,10 @@ BACKOFF_CAP = 8.0
 # of the question, across all its tool rounds.
 RETRY_DEADLINE = 20.0
 MAX_RETRY_AFTER = 20.0
+# Gemini's free tier answers 429 with no Retry-After. Full jitter then waited 0.1-0.9 s and
+# all 3 tries were spent in about a second, while its limit is counted in minutes. A rate
+# limit with no hint waits at least this long; 2 waits of 5 s still fit in RETRY_DEADLINE.
+RATE_LIMIT_FLOOR = 5.0
 # Token bucket per shopper: a burst of 5 questions, then one more every minute.
 RATE_BURST = 5
 RATE_PER_SECOND = 1 / 60

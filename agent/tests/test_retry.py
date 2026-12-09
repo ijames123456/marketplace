@@ -183,6 +183,36 @@ def test_retry_after_above_the_limit_means_give_up() -> None:
     assert flaky.enter_calls == 1
 
 
+def test_a_429_without_retry_after_waits_at_least_the_floor() -> None:
+    """Gemini sends no hint: even the luckiest jitter (0 s) waits the floor, not a blink."""
+    clock = FakeClock()
+    flaky = FlakyMessages([status_error(429)], FakeMessages(response("ok")))
+    messages = RetryingMessages(
+        flaky, POLICY, clock=clock, sleep=clock.sleep, rand=lambda low, high: low
+    )
+    messages.create(model="m")
+    assert clock.sleeps == [POLICY.rate_limit_floor]
+
+
+def test_the_floor_is_only_for_a_429_without_a_hint() -> None:
+    """A 503 keeps the plain backoff, and a Retry-After above the floor still wins."""
+    low = lambda lo, hi: lo  # noqa: E731
+    assert next_delay(status_error(503), 0, 0.0, POLICY, FakeClock(), low) == 0.0
+    assert next_delay(status_error(429), 0, 0.0, POLICY, FakeClock(), low) == 5.0
+    assert next_delay(status_error(429, "9"), 0, 0.0, POLICY, FakeClock(), low) == 9.0
+
+
+def test_two_floor_waits_still_fit_the_deadline() -> None:
+    """The defaults must let all 3 tries run: 5 s + 5 s is inside 20 s."""
+    clock = FakeClock()
+    flaky = FlakyMessages([status_error(429)] * 2, FakeMessages(response("ok")))
+    messages = RetryingMessages(
+        flaky, RetryPolicy(), clock=clock, sleep=clock.sleep, rand=lambda low, high: low
+    )
+    messages.create(model="m")
+    assert clock.sleeps == [5.0, 5.0]
+
+
 def test_the_deadline_stops_the_retries() -> None:
     """A wait that would end after the deadline is not started."""
     clock = FakeClock()
