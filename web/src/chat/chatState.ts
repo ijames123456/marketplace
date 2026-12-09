@@ -41,7 +41,7 @@ export function applyEvent(state: ChatState, event: StreamEvent): ChatState {
     case "text":
       return { ...state, answer: state.answer + event.text };
     case "reset":
-      // Another model took over: what the first one wrote is not the answer.
+      // Text so far is not the answer (fallback or tool round).
       return { ...state, answer: "" };
     case "tool":
       return { ...state, tools: [...state.tools, { name: event.name, ok: event.ok }] };

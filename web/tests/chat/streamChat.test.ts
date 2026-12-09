@@ -110,7 +110,7 @@ test("a malformed frame mid-stream cancels the stream", async () => {
   });
   stubResponse(new Response(body, { status: 200 }));
   await expect(collect().done).rejects.toBeInstanceOf(StreamProtocolError);
-  expect(cancel).toHaveBeenCalled();
+  await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
 });
 
 test("a body that errors mid-read rejects with that error and leaves no unhandled rejection", async () => {
