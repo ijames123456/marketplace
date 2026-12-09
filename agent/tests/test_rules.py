@@ -18,7 +18,7 @@ from marketplace_agent.query import (
     to_query_params,
     to_search_plan,
 )
-from marketplace_agent.tools import search_params
+from marketplace_agent.tools import ToolInputError, search_params
 
 UNSUPPORTED_KEYWORDS = {"minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"}
 
@@ -120,11 +120,23 @@ def test_plan_with_a_zero_minimum_has_no_minimum() -> None:
 
 
 def test_other_currency_with_a_zero_minimum_keeps_the_note() -> None:
-    """The prices are dropped before the check, so the note still appears."""
-    plan = plan_for(currency="OTHER", min_price="0", max_price="50")
+    """Documents the order: the prices are dropped before the check, so the note stays.
+
+    This does not guard the zero-minimum change, because the zero never reaches it.
+    It does pin that even a refused maximum ("0") is dropped for another currency.
+    """
+    plan = plan_for(currency="OTHER", min_price="0", max_price="0")
 
     assert plan is not None
     assert plan.unsupported == (OTHER_CURRENCY_NOTE,)
+
+
+def test_search_params_explain_a_zero_maximum() -> None:
+    """The model reads this message, so it must say what to send instead."""
+    raw = {"query": "x", "min_price": None, "max_price": "0", "in_stock_only": False}
+
+    with pytest.raises(ToolInputError, match="above zero"):
+        search_params(raw)
 
 
 @pytest.mark.parametrize("minimum", ["0", "0.00", " 0 ", "000", "0,0", "0.0", "0,000"])
