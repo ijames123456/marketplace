@@ -5,6 +5,7 @@ responses. This adapter translates both ways, so they do not know which model an
 """
 
 import json
+import re
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -62,6 +63,77 @@ def parse_retry_after(value: str | None) -> float | None:
         return None
     # inf and nan parse as floats; neither is a usable wait.
     return seconds if 0 <= seconds < float("inf") else None
+
+
+# A protobuf Duration as Google writes it: seconds, maybe with decimals, then "s". ASCII
+# digits only: \d would also take digits of other scripts. Any number of digits matches, so
+# a huge hint is read as huge (and the retry gives up) instead of as "no hint" (and retries).
+_DURATION = re.compile(r"[0-9]+(?:\.[0-9]{1,9})?s")
+# float() of a very long digit string is inf; this keeps the result finite and still far
+# above any wait we would sleep.
+_HUGE_SECONDS = 1e9
+# An error body is a few hundred bytes. Anything larger is not worth parsing for a hint.
+_MAX_ERROR_BODY = 65_536
+# Gemini cuts retryDelay down to whole seconds (a message saying "retry in 4.81s" came with
+# "4s"; a wait under one second comes as "0s"), so waiting exactly the hint can be early.
+RETRY_DELAY_MARGIN = 1.0
+
+
+def _retry_info_delay(details: Any) -> float | None:
+    """Find the RetryInfo entry of a Google error and read its delay.
+
+    Args:
+        details: the `error.details` value; anything may arrive.
+
+    Returns:
+        Seconds, or None when there is no well-formed RetryInfo.
+    """
+    if not isinstance(details, list):
+        return None
+    for item in details:
+        if not isinstance(item, dict) or not str(item.get("@type", "")).endswith("RetryInfo"):
+            continue
+        delay = item.get("retryDelay")
+        if isinstance(delay, str) and _DURATION.fullmatch(delay):
+            return min(float(delay[:-1]), _HUGE_SECONDS)
+    return None
+
+
+def parse_retry_delay(body: str) -> float | None:
+    """Read the wait Gemini puts in a 429 body, where it sends no Retry-After header.
+
+    The body is a JSON array holding one object, or that object alone; the hint is
+    `error.details[].retryDelay` of the entry typed RetryInfo, for example "4s".
+
+    Args:
+        body: the response text. Untrusted: it is parsed, never logged or kept.
+
+    Returns:
+        Seconds, or None when there is no usable hint or the body is not what we expect.
+    """
+    if len(body) > _MAX_ERROR_BODY:
+        return None
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        return None
+    if isinstance(data, list) and data:
+        data = data[0]
+    error = data.get("error") if isinstance(data, dict) else None
+    return _retry_info_delay(error.get("details")) if isinstance(error, dict) else None
+
+
+def hinted_wait(body: str) -> float | None:
+    """Turn the hint in a 429 body into a wait we can trust.
+
+    Args:
+        body: the response text.
+
+    Returns:
+        The hint plus RETRY_DELAY_MARGIN, or None when the body holds no hint.
+    """
+    delay = parse_retry_delay(body)
+    return None if delay is None else delay + RETRY_DELAY_MARGIN
 
 
 def _field(block: Any, name: str) -> Any:
@@ -478,7 +550,10 @@ class ChatClient:
             # Only the class name: the message can hold the URL or the request.
             raise LLMError(f"model API unreachable: {type(error).__name__}") from None
         if not response.is_success:
+            # The header first, as the standard says; Gemini sends the hint in the body instead.
             retry_after = parse_retry_after(response.headers.get("retry-after"))
+            if retry_after is None and response.status_code == 429:
+                retry_after = hinted_wait(response.text)
             raise LLMError(
                 f"model API returned {response.status_code}", response.status_code, retry_after
             )

@@ -9,6 +9,8 @@ import json
 import logging
 import math
 import os
+import selectors
+import socket
 import sys
 import threading
 import time
@@ -288,19 +290,84 @@ def report_failure(error: Exception, emit: EventSink) -> str:
     return code
 
 
-def ping_notice(emit: EventSink) -> Callable[[float], None]:
-    """Build the function that runs before a retry waits.
+def peer_left(sock: socket.socket) -> bool:
+    """Tell whether the browser has closed its end, without writing anything.
+
+    A write after the peer closed usually still succeeds (the bytes go into the kernel
+    buffer and the reset comes back later), so a failed ping is noticed one write late,
+    after the next paid request. Looking at the receive side shows the close at once.
+
+    The question was read in full before the stream began and a browser sends nothing
+    more while it waits, so a readable socket means end-of-file or a reset.
+
+    Assumptions, both true today: the connection is plain TCP (an SSLSocket refuses
+    `recv` with flags, so this would report "gone" for every client), and the client does
+    not close only its sending side after the request (an HTTP/1.0 tool that did would be
+    read as gone and lose its retries). Browsers and the Vite proxy do neither.
+
+    Args:
+        sock: the connection of the request.
+
+    Returns:
+        True when the peer closed or reset the connection.
+    """
+    try:
+        # selectors, not select.select: select cannot take a descriptor number of 1024 or
+        # more on Linux, and a server with many open connections could reach it.
+        selector = selectors.DefaultSelector()
+    except OSError:
+        # Out of file descriptors: we cannot look, which is not the same as "gone". A
+        # browser that is still there must not lose its retries because the server is busy.
+        return False
+    with selector:
+        return _read_shows_close(selector, sock)
+
+
+def _read_shows_close(selector: selectors.BaseSelector, sock: socket.socket) -> bool:
+    """Look at the receive side of a socket.
+
+    Args:
+        selector: an open selector to use for the look.
+        sock: the connection of the request.
+
+    Returns:
+        True when the socket shows end-of-file or a reset, or is already closed.
+    """
+    try:
+        selector.register(sock, selectors.EVENT_READ)
+        if not selector.select(timeout=0):
+            return False
+        # PEEK leaves any byte in place; b"" is end-of-file.
+        return sock.recv(1, socket.MSG_PEEK) == b""
+    except (OSError, ValueError):
+        # A reset raises OSError. A socket that is already closed has descriptor -1 and
+        # raises ValueError (measured on Windows; the same elsewhere). Nobody is there.
+        return True
+
+
+def never_gone() -> bool:
+    """Stand in for a peer check when there is no socket to look at.
+
+    Returns:
+        False.
+    """
+    return False
+
+
+def ping_notice(emit: EventSink, gone: Callable[[], bool]) -> Callable[[float], None]:
+    """Build the function that runs before a retry waits and again after it.
 
     Args:
         emit: the response sink.
+        gone: tells whether the browser has left.
 
     Returns:
-        A function that writes a ping. It raises ClientGone when the browser has left,
-        so a retry is not paid for in vain.
+        A function that checks the browser and writes a ping. It raises ClientGone when
+        the browser has left, so a retry is not paid for in vain.
     """
 
     def notify(delay: float) -> None:
-        """Write one ping.
+        """Check the browser, then write one ping.
 
         Args:
             delay: seconds of the coming wait; not sent.
@@ -308,17 +375,20 @@ def ping_notice(emit: EventSink) -> Callable[[float], None]:
         Raises:
             ClientGone: the browser closed the connection.
         """
+        if gone():
+            raise ClientGone
         emit(PING)
 
     return notify
 
 
-def with_retry(deps: ChatDeps, emit: EventSink) -> MessagesAPI:
+def with_retry(deps: ChatDeps, emit: EventSink, gone: Callable[[], bool]) -> MessagesAPI:
     """Give one request its own retrying client.
 
     Args:
         deps: holds the model client and the policy.
         emit: the response sink.
+        gone: tells whether the browser has left.
 
     Returns:
         The model client, wrapped when a policy is set.
@@ -326,23 +396,26 @@ def with_retry(deps: ChatDeps, emit: EventSink) -> MessagesAPI:
     if deps.retry is None:
         return deps.messages
     return RetryingMessages(
-        deps.messages, deps.retry, sleep=deps.retry_sleep, on_retry=ping_notice(emit)
+        deps.messages, deps.retry, sleep=deps.retry_sleep, on_retry=ping_notice(emit, gone)
     )
 
 
-def stream_chat(deps: ChatDeps, text: str, emit: EventSink) -> str:
+def stream_chat(
+    deps: ChatDeps, text: str, emit: EventSink, gone: Callable[[], bool] = never_gone
+) -> str:
     """Answer one question into the sink, ending with "done" or "error".
 
     Args:
         deps: the model and the API.
         text: the checked question.
         emit: the response sink.
+        gone: tells whether the browser has left; checked around every retry wait.
 
     Returns:
         The outcome for the log.
     """
     try:
-        answer(with_retry(deps, emit), deps.tools_http, deps.settings, text, emit)
+        answer(with_retry(deps, emit, gone), deps.tools_http, deps.settings, text, emit)
         emit(DONE)
     except ClientGone:
         return "client_gone"
@@ -477,7 +550,9 @@ class ChatHandler(BaseHTTPRequestHandler):
             # The browser left before the first byte: no model call is made.
             logger.info("chat outcome=client_gone")
             return
-        outcome = stream_chat(self.server.deps, text, make_sink(self.wfile))
+        outcome = stream_chat(
+            self.server.deps, text, make_sink(self.wfile), lambda: peer_left(self.connection)
+        )
         logger.info("chat outcome=%s", outcome)
 
     def start_stream(self) -> None:

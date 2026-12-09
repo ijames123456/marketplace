@@ -3,9 +3,11 @@
 import json
 import logging
 import os
+import select
 import socket
 import struct
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.client import HTTPConnection
@@ -22,7 +24,7 @@ from marketplace_agent.config import Settings, load_agent_addr
 from marketplace_agent.openai_compat import LLMError
 from marketplace_agent.ratelimit import TokenBucketLimiter
 from marketplace_agent.retry import RetryPolicy
-from marketplace_agent.server import ChatDeps, ChatServer, make_sink
+from marketplace_agent.server import ChatDeps, ChatServer, make_sink, peer_left
 from marketplace_agent.session import session_token
 
 SETTINGS = Settings(model="claude-opus-5-5", effort="medium", use_fallbacks=True)
@@ -550,6 +552,142 @@ def test_a_transient_failure_is_retried_and_the_browser_is_pinged() -> None:
     # after the stream opens. A ping before any event can come only from the retry.
     assert body.startswith(": ping")
     assert len(waits) == 1
+
+
+def wait_until_released(server: ChatServer) -> None:
+    """Wait for the handler thread to finish and give its claim back.
+
+    Args:
+        server: the running server.
+    """
+    deadline = time.monotonic() + 10
+    while server.active_users and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.active_users == set()
+
+
+def test_a_browser_that_leaves_during_the_wait_costs_no_second_call() -> None:
+    """A plain close (FIN, no reset) during the sleep: a ping write would still succeed.
+
+    The check before the next request looks at the socket instead, so the model is called
+    once, not twice.
+    """
+    client_box: list[socket.socket] = []
+    slept = threading.Event()
+
+    def browser_leaves(seconds: float) -> None:
+        """Close the browser's side while the server "sleeps", then let the close arrive.
+
+        Args:
+            seconds: ignored.
+        """
+        # Read what was sent (the status line, headers and the ping): a close with unread
+        # data makes the OS send a reset, and a reset fails the next write. A clean close
+        # is the case that only the socket check can see.
+        received = b""
+        while b": ping" not in received:
+            chunk = client_box[0].recv(4096)
+            assert chunk, "the server closed before sending the ping"
+            received += chunk
+        client_box[0].close()
+        time.sleep(0.2)
+        slept.set()
+
+    messages = FlakyMessages([LLMError("x", 503)], FakeMessages(response("ok")))
+    with running(messages, retry=RetryPolicy(), retry_sleep=browser_leaves) as (server, _):
+        client = socket.create_connection(("127.0.0.1", server.server_port), timeout=10)
+        client_box.append(client)
+        client.sendall(raw_request())
+        # Only after the retry wait began is the claim certainly taken and then given back.
+        assert slept.wait(10)
+        wait_until_released(server)
+    assert messages.enter_calls == 1
+
+
+def test_a_browser_that_stays_gets_the_retry() -> None:
+    """The same script with the browser still connected: the second call is made."""
+    messages = FlakyMessages([LLMError("x", 503)], FakeMessages(response("ok")))
+    with running(messages, retry=RetryPolicy(), retry_sleep=lambda seconds: None) as (server, _):
+        status, body, _ = send(server)
+    assert (status, events(body)[-1]) == (200, DONE)
+    assert messages.enter_calls == 2
+
+
+@contextmanager
+def tcp_pair() -> Iterator[tuple[socket.socket, socket.socket]]:
+    """Connect two sockets over loopback TCP, as the browser and the server are.
+
+    socket.socketpair() is not used: on Linux it is AF_UNIX, where a linger close is a plain
+    end-of-file, so the reset path of peer_left would never run in CI.
+
+    Yields:
+        The server's end and the browser's end.
+    """
+    listener = socket.create_server(("127.0.0.1", 0))
+    browser = socket.create_connection(listener.getsockname(), timeout=5)
+    listener.settimeout(5)
+    mine, _ = listener.accept()
+    listener.close()
+    try:
+        yield mine, browser
+    finally:
+        mine.close()
+        browser.close()
+
+
+def test_peer_left_sees_what_a_write_cannot() -> None:
+    """Open and silent is not gone; a pending byte is not consumed; a close is."""
+    with tcp_pair() as (mine, theirs):
+        assert peer_left(mine) is False
+        theirs.sendall(b"x")
+        # The byte may still be on its way, and the "not consumed" check below would pass
+        # without proving anything. Wait for it.
+        assert select.select([mine], [], [], 5)[0]
+        assert peer_left(mine) is False
+        mine.settimeout(5)
+        assert mine.recv(1) == b"x"
+        theirs.close()
+        assert select.select([mine], [], [], 5)[0]
+        assert peer_left(mine) is True
+        assert peer_left(mine) is True
+
+
+def test_peer_left_sees_a_reset() -> None:
+    """A reset (linger 0 close) is gone too; recv raises there, and that is not a crash."""
+    with tcp_pair() as (mine, theirs):
+        # The struct is two shorts on Windows and two ints elsewhere.
+        layout = "HH" if os.name == "nt" else "ii"
+        theirs.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack(layout, 1, 0))
+        theirs.close()
+        assert select.select([mine], [], [], 5)[0]
+        assert peer_left(mine) is True
+
+
+def test_peer_left_on_a_closed_socket() -> None:
+    """Our own closed socket has descriptor -1 and raises; that counts as gone, not a crash."""
+    with tcp_pair() as (mine, _):
+        mine.close()
+        assert peer_left(mine) is True
+
+
+def test_peer_left_cannot_look_without_a_descriptor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Out of descriptors, the selector cannot even open: that is not proof the browser left.
+
+    Args:
+        monkeypatch: replaces the selector class for this test.
+    """
+
+    def out_of_descriptors() -> None:
+        """Fail as the OS does when no file descriptor is left.
+
+        Raises:
+            OSError: always.
+        """
+        raise OSError(24, "Too many open files")
+
+    monkeypatch.setattr(chat_server.selectors, "DefaultSelector", out_of_descriptors)
+    with tcp_pair() as (mine, _):
+        assert peer_left(mine) is False
 
 
 def test_a_permanent_failure_is_not_retried() -> None:

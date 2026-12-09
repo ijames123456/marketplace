@@ -221,9 +221,8 @@ class RetryingMessages:
             sleep: waits. Tests pass a fake that moves the fake clock.
             rand: see backoff.
             on_retry: called with the wait before each sleep, and with 0.0 after it. The
-                server uses it to write a ping, which fails once the browser has left. Best
-                effort: the first write after a peer closes often succeeds, so a browser that
-                left during a wait may be noticed one write late, after the next request.
+                server uses it to look at the browser's socket (a close shows at once) and
+                to write a ping, so we stop before paying for another try.
         """
         self._inner = inner
         self._policy = policy
@@ -276,9 +275,8 @@ class RetryingMessages:
         logger.info("model retry attempt=%d status=%s wait=%.1f", failed + 2, details.status, delay)
         self._on_retry(delay)
         self._sleep(delay)
-        # The wait can last seconds: ping again before the next request, which is billed. A
-        # ping only fails after the peer's reset has arrived, so this narrows the gap without
-        # closing it; a real check would need to peek at the socket (not done, not tested).
+        # The wait can last seconds: check the browser again before the next request, which
+        # is billed.
         self._on_retry(0.0)
 
     def create(self, **kwargs: Any) -> Any:
