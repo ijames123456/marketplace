@@ -76,6 +76,8 @@ def test_settings_defaults_and_overrides() -> None:
     )
     changed = load_settings({"AGENT_MODEL": "claude-haiku-5-5", "AGENT_FALLBACKS": "off"})
     assert (changed.model, changed.use_fallbacks) == ("claude-haiku-5-5", False)
+    assert load_settings({"AGENT_MODEL": "claude-haiku-5-5"}).use_fallbacks is False
+    assert load_settings({"AGENT_FALLBACKS": "off"}).use_fallbacks is False
 
 
 def test_unknown_effort_is_rejected() -> None:
@@ -148,6 +150,7 @@ def test_other_currency_drops_the_price() -> None:
         {"min_price": "3000000", "max_price": None},
         {"max_price": "0"},
         {"unsupported": ["a"] * 6},
+        {"unsupported": ["a" * 101]},
     ],
 )
 def test_rule_violations(changes: dict[str, object]) -> None:

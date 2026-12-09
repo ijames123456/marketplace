@@ -18,10 +18,10 @@ last_verified: 2026-12-09
 
 | ส่วน | สถานะ |
 |---|---|
-| `ruff format`, `ruff check`, `pytest` (42 กรณี รวม Exercise) บน Windows | ✅ |
+| `ruff format`, `ruff check`, `pytest` (44 กรณี รวม Exercise) บน Windows | ✅ |
 | รัน CLI โดยไม่มี key: จบด้วย exit 1 และข้อความสั้น | ✅ |
 | เรียก Claude API จริง, `count_tokens`, fallbacks | ⏭️ ไม่ได้ทดสอบ (เครื่องไม่มี credential) |
-| CI job `agent` บน GitHub Actions | ⏭️ ยังไม่ได้รัน |
+| CI job `agent` บน GitHub Actions (PR #22) | ✅ |
 
 ## 1. Learning Objectives
 
@@ -57,7 +57,7 @@ $env:AGENT_MODEL = "claude-haiku-5-5"        # ตัวถูก; ไม่ต�
 uv run python -m marketplace_agent.cli "หาหูฟังไม่เกิน 2,000 บาท"
 ```
 
-ถ้า haiku ตอบ error เรื่อง fallbacks ให้ตั้ง `$env:AGENT_FALLBACKS = "off"` โปรแกรมไม่อ่าน `.env` ให้เอง
+กับ haiku โค้ดไม่ส่ง fallbacks เพราะตามเอกสาร SDK ค่า `"default"` ไม่มีผลกับรุ่นนี้ โปรแกรมไม่อ่าน `.env` ให้เอง
 
 ## 4. Token
 
@@ -101,7 +101,7 @@ API **ไม่จำ** อะไรเลย ทุกคำขอต้อง�
 }
 ```
 
-ทุก object ต้องมี `additionalProperties: false` และ schema **ไม่บังคับ** ความยาว ค่าต่ำสุด/สูงสุด หรือจำนวนใน array จึงต้องตรวจเอง:
+ทุก object ต้องมี `additionalProperties: false` และ schema **ไม่บังคับ** ความยาว ค่าต่ำสุด/สูงสุด หรือข้อจำกัดซับซ้อนของ array จึงต้องตรวจเอง:
 
 | ชั้น | ไฟล์ | ตรวจอะไร | คล้าย |
 |---|---|---|---|
@@ -140,7 +140,7 @@ model คืน `"2000"` เป็น string แล้ว `baht_to_satang` ค�
 | อื่น ๆ | ไม่คาดไว้ | `ExtractionError` |
 
 - block แรกใน `content` อาจเป็น `thinking` จึงหา block ชนิด `text` ไม่ใช้ `content[0]`
-- `fallbacks="default"` (beta) ให้ API ลองรุ่นอื่นเมื่อถูกปฏิเสธ
+- `fallbacks="default"` (beta) ให้ API ลองรุ่นอื่นเมื่อถูกปฏิเสธ **บางประเภท** เท่านั้น จึงยังต้องจัดการ `refusal`
 - ข้อความ error ของ Pydantic **มีค่า input อยู่ด้วย** จึง `raise ... from None` และมี test ที่ใส่ข้อความล่อ (canary) แล้วตรวจว่าไม่โผล่ใน error หรือ log
 
 ## 11. เรื่องเฉพาะของ `claude-opus-5-5`

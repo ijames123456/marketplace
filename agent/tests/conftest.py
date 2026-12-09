@@ -5,10 +5,12 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def no_real_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Hide real credentials so a test can never make a billed call.
+    """Hide credentials and settings from the environment. Tests only ever use fakes.
 
     Args:
         monkeypatch: pytest's environment patcher.
     """
-    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "AGENT_MODEL", "AGENT_EFFORT"):
+    names = ("API_KEY", "AUTH_TOKEN", "PROFILE", "BASE_URL")
+    agent = ("AGENT_MODEL", "AGENT_EFFORT", "AGENT_FALLBACKS")
+    for name in (*(f"ANTHROPIC_{part}" for part in names), *agent):
         monkeypatch.delenv(name, raising=False)

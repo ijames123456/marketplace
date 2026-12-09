@@ -114,6 +114,18 @@ def test_cli_exit_codes(reply: SimpleNamespace, code: int) -> None:
     assert main(["หาหูฟัง"], make_client=lambda: client) == code
 
 
+def test_cli_without_credentials(capsys: pytest.CaptureFixture[str]) -> None:
+    """The real SDK finds no key and the command says so without a traceback.
+
+    Args:
+        capsys: captured output.
+    """
+    client = anthropic.Anthropic(base_url="http://127.0.0.1:9", max_retries=0)
+    client.api_key = client.auth_token = client.credentials = None
+    assert main(["x"], make_client=lambda: client) == 1
+    assert "credentials" in capsys.readouterr().err
+
+
 def test_installed_sdk_accepts_the_request() -> None:
     """Catch a renamed parameter without calling the API."""
     client = anthropic.Anthropic(api_key="not-a-real-key")

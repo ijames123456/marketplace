@@ -41,8 +41,11 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     # Fail here: a typo would otherwise surface as a 400 from a billed API.
     if effort not in EFFORT_LEVELS:
         raise ValueError(f"AGENT_EFFORT must be one of {', '.join(EFFORT_LEVELS)}")
+    model = env.get("AGENT_MODEL") or DEFAULT_MODEL
+    # "default" fallbacks do nothing on Haiku, and the docs advise against sending them.
+    wanted = env.get("AGENT_FALLBACKS") != "off"
     return Settings(
-        model=env.get("AGENT_MODEL") or DEFAULT_MODEL,
+        model=model,
         effort=effort,
-        use_fallbacks=env.get("AGENT_FALLBACKS") != "off",
+        use_fallbacks=wanted and not model.startswith("claude-haiku"),
     )

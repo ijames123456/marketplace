@@ -106,7 +106,7 @@
 - [x] ย้าย test ของ web ไป web/tests/ (ตามคำขอผู้เรียน) — format:check, lint, test 61 กรณี, build ผ่านบนเครื่อง
 - [x] บทที่ 13 ตะกร้าสินค้า (lessons/w3-13-cart.md): internal/cart + carttest, migration 0003, GET /cart, PUT/DELETE /cart/items/{id}, หน้า /cart และปุ่มในหน้าสินค้า — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), npm format:check/lint/test 71 กรณี/build, curl, Chrome 158 + Edge 158 (headless, memory store) ผ่าน; review โค้ดใน PR #15 และแก้ 4 ข้อแล้ว, ยังไม่ได้ตรวจ Firefox, Safari, เบราว์เซอร์กับ PostgreSQL store
 - [x] บทที่ 14 Idempotency-Key (lessons/w3-14-idempotency-key.md): `Repository.CreateOnce` + contract test พร้อมกัน, migration 0004, header ใน POST /products, openapi.yaml — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), curl กับ memory store ผ่าน; ยังไม่ได้ลองกับเบราว์เซอร์หรือ Swagger UI
-- [x] บทที่ 15 Structured Output (lessons/w4-15-structured-output.md): agent/ แปลงคำขอเป็น SearchPlan; CI job `agent` — ruff และ pytest 42 กรณีผ่านบนเครื่อง; **ไม่ได้เรียก Claude API จริง** (ไม่มี credential); CI ยังไม่ได้รันบน GitHub
+- [x] บทที่ 15 Structured Output (lessons/w4-15-structured-output.md): agent/ แปลงคำขอเป็น SearchPlan; CI job `agent` — ruff และ pytest 44 กรณีผ่านบนเครื่อง; **ไม่ได้เรียก Claude API จริง** (ไม่มี credential); CI รันผ่านบน GitHub Actions ใน PR #22
 
 ## In Progress
 - [x] Exercise บทที่ 15 (สกุลเงินอื่น) และเฉลย Knowledge Check — Claude ใส่ใน agent/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); pytest ผ่าน
@@ -134,7 +134,7 @@
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
-- agent/ ยังไม่เคยเรียก API จริง: ไม่ยืนยันว่า request ถูกรับ, model แปลไทยถูก, หรือ haiku-5-5 รับ `fallbacks="default"`
+- agent/ ยังไม่เคยเรียก API จริง: ไม่ยืนยันว่า request ถูกรับ, หรือ model แปลไทยถูก (กับ haiku โค้ดไม่ส่ง fallbacks เพราะเอกสาร SDK ว่าไม่มีผล)
 - API ไม่มี filter ราคา; กรองฝั่ง client หลัง LIMIT ให้หน้าขาดได้ (ต้องตัดสินในบทที่ 16)
 - ชื่อสินค้าเป็นอังกฤษ คำค้นไทยจึงไม่เจอ
 - CLAUDE.md ยังไม่พูดถึง agent/ (คำสั่งตรวจ, ภาษาของ comment) — รอผู้เรียนอนุมัติก่อนแก้

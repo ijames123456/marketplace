@@ -28,6 +28,27 @@ def render(plan: SearchPlan) -> str:
     return json.dumps(body, ensure_ascii=False, indent=2)
 
 
+def failure_message(error: Exception) -> str:
+    """Describe a failed call without quoting it.
+
+    Args:
+        error: what the call raised.
+
+    Returns:
+        A message that holds no request text.
+
+    Raises:
+        TypeError: the error is a bug in this program, not missing credentials.
+    """
+    if not isinstance(error, TypeError):
+        # Only the class name: API error bodies can quote the request.
+        return f"request failed: {type(error).__name__}"
+    # The SDK raises TypeError when it finds no credentials.
+    if "authentication" not in str(error):
+        raise error
+    return "no Anthropic credentials found; set ANTHROPIC_API_KEY"
+
+
 def run(text: str, make_client: Callable[[], Any]) -> int:
     """Extract and print one search.
 
@@ -45,9 +66,7 @@ def run(text: str, make_client: Callable[[], Any]) -> int:
         print(error, file=sys.stderr)
         return 1
     except (ExtractionError, anthropic.AnthropicError, TypeError) as error:
-        # Only the class name: API error bodies can quote the request.
-        # TypeError is what the SDK raises when it finds no credentials.
-        print(f"request failed: {type(error).__name__}", file=sys.stderr)
+        print(failure_message(error), file=sys.stderr)
         return 1
     if plan is None:
         print("ไม่ใช่การค้นหาสินค้า")
@@ -68,12 +87,13 @@ def main(
     Returns:
         The process exit code.
     """
+    # Windows consoles may not default to UTF-8, and the messages are Thai.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         print('usage: python -m marketplace_agent.cli "<คำขอ>"', file=sys.stderr)
         return 1
-    # Windows consoles may not default to UTF-8.
-    sys.stdout.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     logging.getLogger("marketplace_agent").setLevel(logging.INFO)
     return run(args[0], make_client)

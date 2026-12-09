@@ -174,12 +174,15 @@ def log_usage(response: Any) -> None:
     Args:
         response: the Messages API response.
     """
+    # After a fallback the top-level counts cover the last attempt only; iterations shows that.
+    attempts = len(getattr(response.usage, "iterations", None) or [None])
     logger.info(
-        "model=%s stop_reason=%s input_tokens=%d output_tokens=%d",
+        "model=%s stop_reason=%s input_tokens=%d output_tokens=%d attempts=%d",
         response.model,
         response.stop_reason,
         response.usage.input_tokens,
         response.usage.output_tokens,
+        attempts,
     )
 
 

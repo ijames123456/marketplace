@@ -10,6 +10,7 @@ from marketplace_agent.money import MAX_PRICE_SATANG, baht_to_satang
 MAX_TERMS = 3
 MAX_TERM_CHARS = 100  # the API's limit for q, in characters
 MAX_UNSUPPORTED = 5
+MAX_UNSUPPORTED_CHARS = 100
 OTHER_CURRENCY_NOTE = "ราคาในสกุลเงินอื่น"
 
 
@@ -42,12 +43,20 @@ def _nullable_string(description: str) -> dict[str, Any]:
 
 _STRINGS: dict[str, Any] = {"type": "array", "items": {"type": "string"}}
 
-# Written by hand so it can be read; test_schema.py keeps it in step with the model above.
+# Written by hand so it can be read; test_rules.py keeps it in step with the model above.
 # Structured output does not enforce lengths or ranges, so those are checked in code below.
 QUERY_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": list(ShoppingQueryDraft.model_fields),
+    "required": [
+        "is_product_search",
+        "search_terms",
+        "currency",
+        "min_price",
+        "max_price",
+        "in_stock_only",
+        "unsupported",
+    ],
     "properties": {
         "is_product_search": {"type": "boolean"},
         "search_terms": {**_STRINGS, "description": "At most 3 short product keywords"},
@@ -115,11 +124,14 @@ def clean_unsupported(items: list[str]) -> tuple[str, ...]:
         The non-blank phrases.
 
     Raises:
-        PlanError: too many phrases.
+        PlanError: too many phrases, or one is too long.
     """
     cleaned = tuple(filter(None, map(str.strip, items)))
     if len(cleaned) > MAX_UNSUPPORTED:
         raise PlanError("too many unsupported items")
+    # Model output that gets printed: bound it like any other input.
+    if any(len(item) > MAX_UNSUPPORTED_CHARS for item in cleaned):
+        raise PlanError("unsupported item too long")
     return cleaned
 
 
@@ -185,6 +197,7 @@ def to_search_plan(draft: ShoppingQueryDraft) -> SearchPlan | None:
     # The model only labels the currency. Converting needs a dated rate: a business decision.
     if draft.currency == "OTHER":
         low, high = None, None
+        # Added after the limit check: the limit is for the model's phrases, not ours.
         unsupported += (OTHER_CURRENCY_NOTE,)
     minimum, maximum = price_bounds(low, high)
     return SearchPlan(
