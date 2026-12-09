@@ -150,6 +150,31 @@ def test_zero_minimum_means_no_minimum(minimum: str) -> None:
     assert price_bounds(minimum, None) == (None, None)
 
 
+@pytest.mark.parametrize("word", ["null", "NULL", " Null "])
+def test_the_word_null_means_no_bound(word: str) -> None:
+    """Gemini sometimes sends the string "null" instead of a JSON null.
+
+    Args:
+        word: the word, in any case.
+    """
+    assert price_bounds(word, "2000") == (None, 200000)
+    assert price_bounds(None, word) == (None, None)
+    assert price_bounds(word, word) == (None, None)
+
+
+@pytest.mark.parametrize("word", ["nul", "none", "nil", "undefined", "null null"])
+def test_other_words_are_still_bad_prices(word: str) -> None:
+    """Only the exact word "null" is forgiven.
+
+    Args:
+        word: a word that is not a price.
+    """
+    with pytest.raises(PlanError, match="bad price"):
+        price_bounds(word, None)
+    with pytest.raises(PlanError, match="bad price"):
+        price_bounds(None, word)
+
+
 # "٠" is the Arabic-Indic zero: a switch from [0-9] to \d in money.py would accept it.
 @pytest.mark.parametrize("low", ["-1", "-0", "abc", "0.001", "", "٠", "0.", ".0"])
 def test_bad_minimum_is_still_rejected(low: str) -> None:

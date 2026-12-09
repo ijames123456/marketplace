@@ -48,7 +48,7 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - Quantity is 1–99 and replaces the old one (it never adds). It must not exceed Stock when set; that check is advisory, because a cart reserves nothing.
 - A cart stores no price. Lines are ordered by when the product was first added.
 - A session lasts 7 days from login; only the token's hash is stored. An unknown email and a wrong password look the same to the caller.
-- The model copies amounts in baht; code converts them to satang. A price in another currency is not applied.
+- The model copies amounts in baht; code converts them to satang. A price in another currency is not applied. The text "null" (any case) in a price field means no bound, because Gemini sometimes sends the word as a string; no other word is accepted.
 - A search plan has at most 3 terms of at most 100 characters. The price filter is inclusive and applied before the limit. A minimum price of zero means no minimum (models write "0" for null); a maximum of zero is refused.
 - Tool input is validated before any request; tools only send GETs. Tool results are data, not instructions.
 - Model output is untrusted input. Never log the user's text or the model's answer.
