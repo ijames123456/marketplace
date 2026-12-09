@@ -18,6 +18,7 @@ from marketplace_agent.config import (
     BACKOFF_CAP,
     MAX_RETRY_AFTER,
     MODEL_ATTEMPTS,
+    RATE_LIMIT_FLOOR,
     RETRY_DEADLINE,
 )
 from marketplace_agent.openai_compat import LLMError, parse_retry_after
@@ -39,6 +40,7 @@ class RetryPolicy:
         cap: the largest wait ceiling.
         deadline: seconds after the first call by which the last wait must end.
         max_retry_after: a Retry-After above this is not obeyed; we give up instead.
+        rate_limit_floor: seconds waited, before the jitter, after a 429 with no Retry-After.
     """
 
     attempts: int = MODEL_ATTEMPTS
@@ -46,6 +48,7 @@ class RetryPolicy:
     cap: float = BACKOFF_CAP
     deadline: float = RETRY_DEADLINE
     max_retry_after: float = MAX_RETRY_AFTER
+    rate_limit_floor: float = RATE_LIMIT_FLOOR
 
 
 @dataclass(frozen=True)
@@ -148,7 +151,10 @@ def _server_wait(details: Transient, delay: float, policy: RetryPolicy) -> float
         The wait, or None when the provider asks for more than we are willing to sleep.
     """
     if details.retry_after is None:
-        return delay
+        # A 429 with no hint: a wait of a few tenths of a second would only hit the limit again.
+        # The floor comes first and the jitter is added on top, so shoppers who were refused
+        # together still retry at different moments.
+        return policy.rate_limit_floor + delay if details.status == 429 else delay
     if details.retry_after > policy.max_retry_after:
         return None
     return max(delay, details.retry_after)
@@ -214,9 +220,10 @@ class RetryingMessages:
             clock: monotonic seconds. Tests pass a fake so nothing really waits.
             sleep: waits. Tests pass a fake that moves the fake clock.
             rand: see backoff.
-            on_retry: called with the wait before each sleep. The server uses it to write
-                a ping, which fails when the browser has left, so we stop before paying
-                for another try.
+            on_retry: called with the wait before each sleep, and with 0.0 after it. The
+                server uses it to write a ping, which fails once the browser has left. Best
+                effort: the first write after a peer closes often succeeds, so a browser that
+                left during a wait may be noticed one write late, after the next request.
         """
         self._inner = inner
         self._policy = policy
@@ -269,6 +276,10 @@ class RetryingMessages:
         logger.info("model retry attempt=%d status=%s wait=%.1f", failed + 2, details.status, delay)
         self._on_retry(delay)
         self._sleep(delay)
+        # The wait can last seconds: ping again before the next request, which is billed. A
+        # ping only fails after the peer's reset has arrived, so this narrows the gap without
+        # closing it; a real check would need to peek at the socket (not done, not tested).
+        self._on_retry(0.0)
 
     def create(self, **kwargs: Any) -> Any:
         """Send one request, without streaming.
