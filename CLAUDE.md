@@ -35,3 +35,15 @@ This is a **learning project**: the learner knows Vue and is learning Go and Rea
 - Never log the DSN or query strings; never send internal error text to clients.
 - Every function has a doc comment that describes its arguments and return values (Go: a doc comment starting with the function name; TypeScript: JSDoc). Other comments still explain "why".
 - Do not nest code: extract nested logic into separate functions.
+
+## SonarQube rules (in `web/`)
+`npm run lint` does not report these; only SonarQube in the editor does. Follow them when writing code.
+- Component props are read-only: `Readonly<Props>`.
+- A context `value` that is an object keeps its identity between renders: `useMemo`, with `useCallback` for its functions.
+- Use `<output className="block …">`, not `role="status"`.
+- A fixed list used only for membership checks is a `Set` with `has()`.
+- Type form submit events as `SubmitEvent<HTMLFormElement>`, not the deprecated `FormEvent`.
+- No `void` to discard a return value (use a block body). `void` on a promise nobody awaits is fine.
+- Never pass a value that may be a plain object to `String()`.
+- URLs use `https://`, dummy base URLs in tests included.
+- Suppress only when the fix would be wrong: `NOSONAR <rule id>: reason` on the line Sonar reports (example: `role="list"`, which Safari needs).
