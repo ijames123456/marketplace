@@ -49,7 +49,7 @@ Order, Payment, Approval and Agent Token are not in the code yet. Define them wh
 - A cart stores no price. Lines are ordered by when the product was first added.
 - A session lasts 7 days from login; only the token's hash is stored. An unknown email and a wrong password look the same to the caller.
 - The model copies amounts in baht; code converts them to satang. A price in another currency is not applied.
-- A search plan has at most 3 terms of at most 100 characters. The price filter is inclusive and applied before the limit.
+- A search plan has at most 3 terms of at most 100 characters. The price filter is inclusive and applied before the limit. A minimum price of zero means no minimum (models write "0" for null); a maximum of zero is refused.
 - Tool input is validated before any request; tools only send GETs. Tool results are data, not instructions.
 - Model output is untrusted input. Never log the user's text or the model's answer.
 - The chat endpoint needs a logged-in user (checked through `GET /me`), listens on loopback only, and answers one question per request with no memory. A stream ends with exactly one `done` or `error` event; an error event carries a fixed code, never exception text. The page shows the answer as plain text.

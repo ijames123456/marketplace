@@ -8,6 +8,19 @@ MAX_PRICE_SATANG = 100_000_000
 
 # Decimal alone would also accept "1e3" and "Infinity".
 _BAHT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+_ZERO = re.compile(r"0+(\.0{1,2})?")
+
+
+def is_zero_amount(amount: str) -> bool:
+    """Tell a zero amount, such as "0" or "0.00", from a bad one.
+
+    Args:
+        amount: baht as text.
+
+    Returns:
+        True when the text is a valid amount equal to zero.
+    """
+    return bool(_ZERO.fullmatch(amount.strip().replace(",", "")))
 
 
 def baht_to_satang(amount: str) -> int:
