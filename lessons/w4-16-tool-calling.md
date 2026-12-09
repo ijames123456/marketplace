@@ -23,6 +23,7 @@ last_verified: 2026-12-09
 | agent: ruff, pytest (79 ผ่าน, 1 skip) | ✅ |
 | `search_tool` กับ Go API จริง (memory store) และ curl ตัวกรองราคา | ✅ |
 | เรียก Claude API จริง (model เลือก tool, คำตอบภาษาไทย) | ⏭️ ไม่ได้ทดสอบ (ไม่มี credential) |
+| CI บน GitHub Actions (PR #23) | ✅ |
 
 ดังนั้น checkpoint W4 "ตอบ `หาหูฟังไม่เกิน 2,000 บาท` ด้วยข้อมูลจริง" **ยังพิสูจน์แค่ครึ่งเดียว**: ฝั่ง API จริง ฝั่ง model เป็นของปลอมใน test
 
