@@ -52,6 +52,10 @@ class InvalidOutputError(ExtractionError):
     """The answer is not a valid search."""
 
 
+class LoopLimitError(ExtractionError):
+    """The model still wanted tools after the last allowed call."""
+
+
 class MessagesAPI(Protocol):
     """The part of client.beta.messages used here, so tests can pass a fake."""
 
@@ -63,6 +67,17 @@ class MessagesAPI(Protocol):
 
         Returns:
             The response message.
+        """
+        ...
+
+    def stream(self, **kwargs: Any) -> Any:
+        """Send one request and read the answer as it is written.
+
+        Args:
+            **kwargs: Messages API parameters.
+
+        Returns:
+            A context manager that yields events and has get_final_message().
         """
         ...
 

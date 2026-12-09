@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 16 Tool Calling
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 17 Streaming Chat
 
 ## Current
 - Week: 4
 - Phase: LLM
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 พร้อมเรียน
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 พร้อมเรียน
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -47,6 +47,15 @@
 | 2026-12-09 | ตัวกรองราคาใน API: `min_price_satang`/`max_price_satang` รวมขอบ, กรองก่อน limit; ไม่ใช่เลข = 400, นอกช่วงหรือ min > max = 422 | กรองหลัง LIMIT ให้หน้าขาด | รออนุมัติ |
 | 2026-12-09 | เขียน tool loop เอง ไม่ใช้ `tool_runner`; สูงสุด 4 รอบ, 3 call ต่อรอบ, รอบสุดท้าย `tool_choice: none`; timeout 5 วินาที | ให้เห็นขั้นตรวจและจำกัดค่าใช้จ่าย | รออนุมัติ |
 | 2026-12-09 | tool เป็น GET อย่างเดียว (`search_products`, `get_product`); ไม่ส่ง description ให้ model | ลดช่องทาง prompt injection | รออนุมัติ |
+| 2026-12-09 | agent เปิด HTTP server ด้วย stdlib `ThreadingHTTPServer` (sync, ไม่เพิ่ม dependency); ทางเลื่อนระดับ = Starlette + uvicorn | SDK, httpx2 และ tool loop เป็น sync; เห็นทุก header; ไม่มี package ใหม่ให้ตรวจ | รออนุมัติ |
+| 2026-12-09 | ส่งคำตอบเป็น SSE ผ่าน `POST /chat` อ่านด้วย `fetch` + `ReadableStream`; event `text`/`reset`/`tool`/`done`/`error` (รหัส error คงที่ ไม่ส่งข้อความ exception); จบด้วย done หรือ error อย่างเดียว | `EventSource` ส่ง POST ไม่ได้; WebSocket เกินจำเป็น | รออนุมัติ |
+| 2026-12-09 | server ฟังเฉพาะ loopback `127.0.0.1:8090` (`AGENT_ADDR` อื่นถูกปฏิเสธ); ตรวจ `Host` allow-list, `Sec-Fetch-Site`/`Origin`, `application/json`; Vite proxy `/agent` ไม่ตั้ง `changeOrigin` | endpoint เสียเงินและไม่มี TLS; กัน CSRF และ DNS rebinding | รออนุมัติ |
+| 2026-12-09 | ต้อง login: ส่งเฉพาะ cookie `__Host-session` ที่ผ่าน allow-list ไป `GET /me` ของ Go ด้วย `httpx2.Client` แยกจากของ tools; 401 ไม่ login, 503 ตรวจไม่ได้; ไม่เปลี่ยน Go API และ openapi.yaml | cookie jar ของ client ร่วมอาจรั่วข้ามผู้ใช้ | รออนุมัติ |
+| 2026-12-09 | ขีดจำกัดของ chat: body ≤ 4096 ไบต์, ข้อความ 1–500 ตัวอักษร, ตอบพร้อมกัน 2 คำถาม (เกิน = 503), socket timeout 15 วินาที, model timeout 60 วินาที (connect 5), SDK `max_retries=2` | คุมค่าใช้จ่ายและ thread | รออนุมัติ |
+| 2026-12-09 | Retry: SDK retry ก่อน stream เริ่มเท่านั้น; ไม่ retry กลาง stream; ปุ่มลองใหม่ในหน้าส่งคำถามเดิมเป็น request ใหม่; backoff เอง, rate limit ต่อผู้ใช้, provider adapter เลื่อนไปบทที่ 18 | ข้อความจะซ้ำและจ่ายสองรอบ | รออนุมัติ |
+| 2026-12-09 | ยกเลิก: เขียน socket ล้ม → `ClientGone` → `with messages.stream` ปิด connection; ไม่ตรวจตอน model คิดเงียบ ๆ | ไม่มี async | รออนุมัติ |
+| 2026-12-09 | `final_text` ใช้เฉพาะ block หลัง `fallback` สุดท้าย และหน้าเว็บล้างคำตอบเมื่อได้ `reset` หรือ `refused`; แสดงคำตอบเป็น plain text | text ของ model ที่ถอยไม่ใช่คำตอบ; คำตอบเป็น input ที่ไม่น่าเชื่อถือ | รออนุมัติ |
+| 2026-12-09 | หนึ่ง request = หนึ่งคำถาม ไม่มีความจำ; `agent/tests/manual_fake_server.py` เป็น server ปลอมสำหรับดูหน้าเว็บโดยไม่มี key; `scripts/dev.sh` ยังไม่เปิด agent | ขอบเขตบทเรียน | รออนุมัติ |
 
 ## Verified Versions
 | รายการ | เวอร์ชัน | ตรวจเมื่อ | แหล่ง |
@@ -111,8 +120,10 @@
 - [x] บทที่ 14 Idempotency-Key (lessons/w3-14-idempotency-key.md): `Repository.CreateOnce` + contract test พร้อมกัน, migration 0004, header ใน POST /products, openapi.yaml — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), curl กับ memory store ผ่าน; ยังไม่ได้ลองกับเบราว์เซอร์หรือ Swagger UI
 - [x] บทที่ 15 Structured Output (lessons/w4-15-structured-output.md): agent/ แปลงคำขอเป็น SearchPlan; CI job `agent` — ruff และ pytest 44 กรณีผ่านบนเครื่อง; **ไม่ได้เรียก Claude API จริง** (ไม่มี credential); CI รันผ่านบน GitHub Actions ใน PR #22
 - [x] บทที่ 16 Tool Calling (lessons/w4-16-tool-calling.md): ตัวกรองราคาใน API, tool loop ใน agent/ — gofmt, vet, lint, test, integration `-count=10`, `-race -count=3` (docker + PostgreSQL ชั่วคราว), ruff, pytest 79 ผ่าน 1 skip, `search_tool` กับ Go API จริง (memory store); **ไม่ได้เรียก Claude API จริง**; CI รันผ่านบน GitHub Actions ใน PR #23
+- [x] บทที่ 17 Streaming Chat (lessons/w4-17-streaming-chat.md): agent/ `server.py`, `session.py`, `chat_events.py`, `assistant.py` ใช้ `messages.stream`; web/ หน้า `/chat` — agent: ruff format/check, pytest 136 ผ่าน 1 skip; web: format:check, lint, tsc, vitest 110 กรณี, build ผ่านบนเครื่อง; Go API จริง (memory store) + `manual_fake_server.py` + Vite proxy ทดสอบด้วย `http.client`: เฟรมไหลทีละ ~0.15 วินาที, 401 ไม่มี cookie, 403 cross-site; แผนผ่าน review ของ Opus สองรอบ; **ไม่ได้เรียก Claude API จริง; ไม่ได้ดูหน้า `/chat` ในเบราว์เซอร์; ไม่ได้ทดสอบ screen reader; ไม่ได้แก้ api/ จึงไม่ได้รันชุดตรวจ Go; ยังไม่ได้ push (CI ยังไม่รัน)**; ยังไม่ได้ review โค้ด (รอหลังสร้าง PR หรือผู้เรียนสั่ง)
 
 ## In Progress
+- [x] Exercise บทที่ 17 (หนึ่งผู้ใช้ถามได้ทีละคำถาม, 429) — Claude ใส่ใน agent/ และ web/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); ผลการรันอยู่ในรายการบทที่ 17 ด้านบน
 - [x] Exercise บทที่ 16 (tool `get_product`) และ Knowledge Check — Claude ใส่ใน agent/ ตามคำขอผู้เรียน (9 ธ.ค. 2026)
 - [x] Exercise บทที่ 15 (สกุลเงินอื่น) และเฉลย Knowledge Check — Claude ใส่ใน agent/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); pytest ผ่าน
 - [x] ภาษา ไทย/อังกฤษ และ dark mode ใน web/ ตามคำขอผู้เรียน (branch `web-i18n-darkmode`) — npm format/lint/test 83 กรณี/build ผ่าน; Edge headless ดูหน้ารายการ (light, dark) และ login (dark) แล้ว; การกดปุ่มในเบราว์เซอร์จริง, หน้าตะกร้าและหน้าสินค้ายังไม่ได้ดู
@@ -146,6 +157,10 @@
 - คำตอบของ model พิมพ์ออกจอโดยไม่กรอง control character
 - ฐานข้อมูล `marketplace_test` ใน container `api-db-1` ยังไม่มี migration 0004 (integration test ล้มจนกว่าจะรัน migrate.sh)
 - ชื่อสินค้าเป็นอังกฤษ คำค้นไทยจึงไม่เจอ
+- chat server: ผู้ใช้หนึ่งคนได้ทีละคำถาม (429) แต่ไม่มี rate limit ต่อเวลา; กด Stop แล้วถามใหม่ทันทีอาจโดน 429 จน server รู้ว่า connection เก่าหลุด; test ของ 429 ไม่ได้พิสูจน์ race (ไม่ได้ยิงพร้อมกันจริง); ไม่มี deadline รวมต่อ request; เบราว์เซอร์ที่หลุดตอน model คิดเงียบ ๆ ยังเสียเงินจนถึง event ถัดไป (เพดาน `max_tokens` × `MAX_MODEL_CALLS`); `http.server` ไม่ทำมาให้ใช้บนอินเทอร์เน็ต; event จริงของ `claude-opus-5-5` และ Vite proxy กับ stream จริงยังไม่ยืนยัน (ทดสอบแค่กับ model ปลอม)
+- chat server: ตอบปฏิเสธเร็ว (เช่น 413) โดยไม่อ่าน body ที่เหลือ อาจทำให้ client ได้ RST แทนที่จะเห็น status; ยอมรับได้เพราะ listen เฉพาะ loopback
+- chat server: `allow_reuse_address=False` ทำให้ restart เร็ว ๆ บน Linux/macOS อาจขึ้น "Address already in use" ช่วง TIME_WAIT (ยอมรับ); ข้อความที่ stream ตรงกับ `final_text` เฉพาะเมื่อ model turn สุดท้ายมี text block เดียว (`final_text` ต่อ block ด้วย newline แต่ stream ไม่ต่อ)
+- คำตอบที่ stream ยังไม่กรอง control/bidi character; `scripts/dev.sh` ยังไม่เปิด agent และยังมี comment เก่าว่า API ไม่มี auth; DESIGN.md ยังเขียนว่า light theme only
 - CLAUDE.md ยังไม่พูดถึง agent/ (คำสั่งตรวจ, ภาษาของ comment) — รอผู้เรียนอนุมัติก่อนแก้
 - security.yml ยังไม่ตรวจช่องโหว่ dependency ของ Python และ CodeQL ยังไม่รวม python
 - key ที่หมดอายุไม่ถูกลบ ทั้งตาราง idempotency_keys และ memory store จึงโตไม่จำกัด และไม่จำกัดจำนวน key ต่อผู้ใช้
@@ -211,7 +226,9 @@
 | lessons/w3-14-idempotency-key.md | บทที่ 14 |
 | lessons/w4-15-structured-output.md | บทที่ 15 |
 | lessons/w4-16-tool-calling.md | บทที่ 16 |
-| agent/ | Python: SearchPlan และ assistant ที่ค้นสินค้าผ่าน tool calling |
+| lessons/w4-17-streaming-chat.md | บทที่ 17 |
+| agent/ | Python: SearchPlan, assistant ที่ค้นสินค้าผ่าน tool calling และ chat server (`server.py`, `session.py`, `chat_events.py`) |
+| web/src/chat/, web/src/api/chat.ts | หน้า `/chat`: อ่าน stream, state, ข้อความ error |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |
 | web/src/cart/ | หน้าตะกร้า, ปุ่มใส่ตะกร้า, useCart |
 | web/src/auth/ | สถานะ login, หน้าสมัคร/login, เมนูผู้ใช้, ข้อความ error |

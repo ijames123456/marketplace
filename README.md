@@ -108,6 +108,12 @@ uv run python -m marketplace_agent.ask "หาหูฟังไม่เกิ�
 
 `AGENT_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is cheaper), `AGENT_EFFORT` and `AGENT_FALLBACKS=off` are optional.
 
+### Chat page (`/chat`)
+
+`python -m marketplace_agent.server` streams answers as Server-Sent Events from `POST /chat`, for the web page. It listens only on loopback (`AGENT_ADDR`, default `127.0.0.1:8090`), needs a logged-in session (checked with the Go API's `GET /me`), and spends money on every question. The Vite dev server proxies `/agent` to it (`AGENT_URL` overrides the target). `scripts/dev.sh` does not start it.
+
+Without a key, try the page with a scripted model: start the Go API, run `uv run python tests/manual_fake_server.py` in `agent/`, then `npm run dev` in `web/`. The tool calls and the login check are real; only the model is fake.
+
 ## API
 
 The full contract is in [api/openapi.yaml](api/openapi.yaml).
