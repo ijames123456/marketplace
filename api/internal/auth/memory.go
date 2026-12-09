@@ -99,9 +99,11 @@ func (r *MemoryRepository) DeleteSession(ctx context.Context, tokenHash []byte) 
 	return nil
 }
 
-// CreateAgentToken stores t. It returns ErrNotFound for an unknown user, ctx's
-// error, or nil.
-func (r *MemoryRepository) CreateAgentToken(ctx context.Context, t AgentToken) error {
+// CreateAgentToken stores t after deleting the owner's tokens that expire at
+// or before now. It returns ErrNotFound for an unknown user,
+// ErrTooManyAgentTokens when the owner already holds limit tokens, ctx's error,
+// or nil.
+func (r *MemoryRepository) CreateAgentToken(ctx context.Context, t AgentToken, limit int, now time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -110,8 +112,28 @@ func (r *MemoryRepository) CreateAgentToken(ctx context.Context, t AgentToken) e
 	if _, ok := r.users[t.UserID]; !ok {
 		return ErrNotFound
 	}
+	if r.pruneAndCount(t.UserID, now) >= limit {
+		return ErrTooManyAgentTokens
+	}
 	r.agents[string(t.TokenHash)] = t
 	return nil
+}
+
+// pruneAndCount deletes the tokens of userID that expire at or before now and
+// returns how many of the owner's tokens are left. The caller holds r.mu.
+func (r *MemoryRepository) pruneAndCount(userID string, now time.Time) int {
+	live := 0
+	for k, t := range r.agents {
+		if t.UserID != userID {
+			continue
+		}
+		if !t.ExpiresAt.After(now) {
+			delete(r.agents, k)
+			continue
+		}
+		live++
+	}
+	return live
 }
 
 // AgentByTokenHash returns the token that is still valid at now, ErrNotFound,

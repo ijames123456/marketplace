@@ -1,12 +1,15 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ijames123456/marketplace/api/internal/auth"
 )
 
 // issueToken asks POST /agent-tokens (as the logged-in client h) for a token
@@ -82,6 +85,34 @@ func TestAgentTokenRequestShape(t *testing.T) {
 	if rec := send(in, "POST", "/agent-tokens", `{"name":"x","scopes":["cart:read"],"user_id":"u_other"}`, nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("user_id in the body: status %d, want 400", rec.Code)
 	}
+}
+
+// cappedTokens is a user store that always says the user holds too many agent
+// tokens.
+type cappedTokens struct{ auth.Repository }
+
+// CreateAgentToken ignores its arguments and returns auth.ErrTooManyAgentTokens.
+func (cappedTokens) CreateAgentToken(context.Context, auth.AgentToken, int, time.Time) error {
+	return auth.ErrTooManyAgentTokens
+}
+
+// TestAgentTokenCap checks that the 21st live token is refused with 409 and
+// that revoking one makes room again.
+func TestAgentTokenCap(t *testing.T) {
+	h, _ := newHandler(seededRepo(), time.Second)
+	in := loggedIn(t, h)
+	const body = `{"name":"helper","scopes":["cart:read"]}`
+	first, _, _ := issueToken(t, in, body)
+	for range auth.MaxAgentTokens - 1 {
+		issueToken(t, in, body)
+	}
+	rec := send(in, "POST", "/agent-tokens", body, nil)
+	assertStatus(t, rec, http.StatusConflict)
+	if !strings.Contains(rec.Body.String(), "revoke one first") {
+		t.Errorf("body = %s, want a hint to revoke one", rec.Body)
+	}
+	assertStatus(t, send(in, "DELETE", "/agent-tokens/"+first, "", nil), http.StatusNoContent)
+	issueToken(t, in, body)
 }
 
 // secondUserCookie registers and logs in a second user on h and returns the

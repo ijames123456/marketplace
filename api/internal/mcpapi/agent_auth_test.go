@@ -145,6 +145,26 @@ func TestScopeIsCheckedForEveryTool(t *testing.T) {
 	}
 }
 
+// TestWriteScopeSeesTheCartItChanges pins a decision: a write tool answers with
+// the whole cart, so a cart:write token learns what is in the cart through it,
+// even though view_cart refuses that token. CONTEXT.md says so; a change here
+// must change the rule first.
+func TestWriteScopeSeesTheCartItChanges(t *testing.T) {
+	f := newFixture(t, seededService(), discardLogger())
+	writer := f.connect(t, f.token(t, auth.ScopeCartWrite))
+	decodeCart(t, call(t, writer, "set_cart_quantity", map[string]any{"product_id": "p1", "quantity": 2}))
+
+	if res := call(t, writer, "view_cart", nil); !res.IsError {
+		t.Error("view_cart accepted a token without cart:read")
+	}
+	// A product that is not in the cart changes nothing, yet the answer still
+	// shows every line.
+	lines, _ := decodeCart(t, call(t, writer, "remove_from_cart", map[string]any{"product_id": "p3"}))
+	if lines["p1"] != 2 {
+		t.Errorf("write answer = %v, want the whole cart with p1=2", lines)
+	}
+}
+
 // TestCartToolsWorkOnTheOwnersCart walks the happy path and checks that the
 // tool writes into the very cart the REST API would show.
 func TestCartToolsWorkOnTheOwnersCart(t *testing.T) {

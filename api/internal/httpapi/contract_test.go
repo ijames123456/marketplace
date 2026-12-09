@@ -178,6 +178,8 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 	creator := withCookie(ok, cookie)
 	downCreator, hangCreator := loggedIn(t, down), loggedIn(t, hang)
 	cartDown, cartHang := loggedIn(t, cartDownBase), loggedIn(t, cartHangBase)
+	capBase, _ := newHandlerWith(seededRepo(), cappedTokens{auth.NewMemoryRepository()}, time.Second)
+	capped := loggedIn(t, capBase)
 	anyCookie := &http.Cookie{Name: sessionCookie, Value: "x"}
 	const newUser = `{"email":"new@example.com","password":"correct horse battery staple"}`
 	const wrong = `{"email":"somchai@example.com","password":"wrong password entirely"}`
@@ -277,6 +279,7 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		contractCase{name: "cart remove too slow", handler: cartHang, method: "DELETE", target: "/cart/items/p1", want: 503},
 
 		contractCase{name: "agent token create", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, cookie: cookie, want: 201},
+		contractCase{name: "agent token create at the cap", handler: capped, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, want: 409},
 		contractCase{name: "agent token create malformed", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: `{`, cookie: cookie, want: 400},
 		contractCase{name: "agent token create without cookie", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, want: 401},
 		contractCase{name: "agent token create cross-site", handler: ok, method: "POST", target: "/agent-tokens", contentType: jsonType, body: grant, cookie: cookie, fetchSite: "cross-site", want: 403},

@@ -22,9 +22,12 @@ type Repository interface {
 	// DeleteSession removes the session. A missing session is not an error:
 	// logging out twice must work.
 	DeleteSession(ctx context.Context, tokenHash []byte) error
-	// CreateAgentToken stores t, or returns ErrNotFound when t.UserID is
-	// unknown.
-	CreateAgentToken(ctx context.Context, t AgentToken) error
+	// CreateAgentToken stores t in one atomic step: it deletes the owner's
+	// tokens that expire at or before now, then refuses with
+	// ErrTooManyAgentTokens when the owner already holds limit tokens, so two
+	// requests at the same moment cannot both pass the cap. It returns
+	// ErrNotFound when t.UserID is unknown.
+	CreateAgentToken(ctx context.Context, t AgentToken, limit int, now time.Time) error
 	// AgentByTokenHash returns the token with that hash, or ErrNotFound when
 	// there is none or it expires at or before now. A session hash is not an
 	// agent token hash, and the reverse.

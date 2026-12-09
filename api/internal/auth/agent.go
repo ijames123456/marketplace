@@ -17,6 +17,10 @@ const (
 	// not choose it: one less input to validate, and no token lives for ever.
 	AgentTokenTTL = 30 * 24 * time.Hour
 
+	// MaxAgentTokens is how many live tokens one user may hold. Without a cap a
+	// loop over POST /agent-tokens would grow the table without bound.
+	MaxAgentTokens = 20
+
 	// agentTokenPrefix lets a secret scanner (gitleaks, GitHub) recognise a
 	// leaked token, and lets a human tell it from a session token at a glance.
 	agentTokenPrefix = "mkt_at_"
@@ -109,7 +113,8 @@ func validateAgentRequest(name string, rawScopes []string) ([]Scope, error) {
 
 // IssueAgentToken creates a token for userID. name says what it is for;
 // rawScopes are the scope names to grant. It returns the token with its
-// one-time value, a *ValidationError, or a storage error.
+// one-time value, a *ValidationError, ErrTooManyAgentTokens when the user
+// already holds MaxAgentTokens live tokens, or a storage error.
 //
 // userID must come from a logged-in session, never from the request body: only
 // a person can issue a token, so an agent cannot widen its own scopes.
@@ -129,7 +134,7 @@ func (s *Service) IssueAgentToken(ctx context.Context, userID, name string, rawS
 	}
 	value := agentTokenPrefix + raw
 	t := AgentToken{ID: id, TokenHash: hashToken(value), UserID: userID, Name: name, Scopes: scopes, ExpiresAt: s.now().Add(AgentTokenTTL)}
-	if err := s.repo.CreateAgentToken(ctx, t); err != nil {
+	if err := s.repo.CreateAgentToken(ctx, t, MaxAgentTokens, s.now()); err != nil {
 		return IssuedAgentToken{}, fmt.Errorf("create agent token: %w", err)
 	}
 	return IssuedAgentToken{ID: id, Value: value, Name: name, Scopes: scopes, ExpiresAt: t.ExpiresAt}, nil

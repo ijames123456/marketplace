@@ -51,12 +51,12 @@ func (t *tools) registerCart(srv *mcp.Server, closedWorld bool) {
 	}, t.viewCart)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "set_cart_quantity",
-		Description: "Set how many units of a product the cart holds (1 to 99). It replaces the old quantity. Stock is checked but not reserved. Needs the cart:write scope.",
+		Description: "Set how many units of a product the cart holds (1 to 99). It replaces the old quantity. Stock is checked but not reserved. Returns the whole cart. Needs the cart:write scope.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: &closedWorld},
 	}, t.setQuantity)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "remove_from_cart",
-		Description: "Take one product out of the cart. Succeeds also when it was not in the cart. Needs the cart:write scope.",
+		Description: "Take one product out of the cart. Succeeds also when it was not in the cart. Returns the whole cart. Needs the cart:write scope.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: &closedWorld},
 	}, t.removeFromCart)
 }

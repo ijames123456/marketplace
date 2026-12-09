@@ -300,7 +300,8 @@ paths:
         an agent token is not accepted here). The token is shown in this one
         response and cannot be read again: the server keeps only its hash. It
         works on the MCP endpoint, not on this API, and acts on the cart of the
-        person who issued it. It expires after 30 days.
+        person who issued it. It expires after 30 days. A person may hold at
+        most 20 unexpired tokens; revoke one to issue another (409).
       security:
         - cookieAuth: []
       requestBody:
@@ -321,6 +322,7 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         "415": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
@@ -421,6 +423,10 @@ components:
         scopes:
           type: array
           minItems: 1
+          description: >
+            cart:write includes seeing the cart: the two cart-changing tools
+            answer with the whole cart, so a cart:write token can read it
+            through them.
           items: { type: string, enum: ["products:read", "cart:read", "cart:write"] }
     AgentToken:
       type: object
