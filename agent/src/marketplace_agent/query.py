@@ -142,12 +142,14 @@ def _to_satang(amount: str | None) -> int | None:
         amount: baht as text, or None.
 
     Returns:
-        Satang, or None when there is no amount.
+        Satang, or None when there is no amount. The text "null" counts as no amount:
+        Gemini sometimes writes the word as a string instead of a JSON null, and
+        rejecting it costs one of the few model rounds. No other word is forgiven.
 
     Raises:
         PlanError: the amount is not valid.
     """
-    if amount is None:
+    if amount is None or amount.strip().casefold() == "null":
         return None
     try:
         return baht_to_satang(amount)
