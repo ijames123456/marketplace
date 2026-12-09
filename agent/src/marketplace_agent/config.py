@@ -40,7 +40,8 @@ RETRY_DEADLINE = 20.0
 MAX_RETRY_AFTER = 20.0
 # Gemini's free tier answers 429 with no Retry-After. Full jitter then waited 0.1-0.9 s and
 # all 3 tries were spent in about a second, while its limit is counted in minutes. A rate
-# limit with no hint waits at least this long; 2 waits of 5 s still fit in RETRY_DEADLINE.
+# limit with no hint waits this long plus the jitter. Worst case 6 s + 7 s fits in
+# RETRY_DEADLINE when the calls are fast; a slow call or an earlier tool round can use it up.
 RATE_LIMIT_FLOOR = 5.0
 # Token bucket per shopper: a burst of 5 questions, then one more every minute.
 RATE_BURST = 5
