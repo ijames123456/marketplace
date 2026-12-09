@@ -1,12 +1,12 @@
 # PROJECT_STATE
 
-> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 18 Retry, Rate Limit, Provider Adapter
+> อัปเดตล่าสุด: 9 ธ.ค. 2026 · โดย: บทที่ 19 MCP Server แบบอ่านอย่างเดียว
 
 ## Current
-- Week: 4
-- Phase: LLM
+- Week: 5
+- Phase: MCP
 - Milestone: M1 (เริ่มแล้ว)
-- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 เสร็จ; บทที่ 18 พร้อมเรียน (ยังไม่ push)
+- สถานะ: บทที่ 1–7 และ Exercise ทั้งหมดเสร็จ (Claude ทำตามคำขอผู้เรียน 8 ธ.ค. 2026); บทที่ 8 เสร็จ; บทที่ 9 เสร็จ; บทที่ 10 เสร็จ; บทที่ 11 เสร็จ; บทที่ 12 เสร็จ; บทที่ 13 เสร็จ; บทที่ 14 เสร็จ; บทที่ 15 เสร็จ; บทที่ 16 เสร็จ; บทที่ 17 เสร็จ; บทที่ 18 เสร็จ (merge แล้วใน PR #29); บทที่ 19 พร้อมเรียน (ยังไม่ push)
 - หมายเหตุ: ข้าม Prompt 02 (Platform) และ 03 (curriculum.json) ตามคำขอให้เริ่มบทแรกเลย บทเรียนมี frontmatter พร้อมใช้กับ Platform ภายหลัง
 
 ## Decisions Log
@@ -14,7 +14,10 @@
 |---|---|---|---|
 | 2026-12-01 | Portfolio หลัก = Capstone; Learning Platform จำกัด 6 ชม. | เวลา 168 ชม. ไม่พอทำทั้งสองอย่างเต็มรูปแบบ | อนุมัติ (v2 prompts) |
 | 2026-12-01 | Go เป็นเจ้าของ Business Logic และ DB | Human/Agent ใช้ Logic ชุดเดียว | อนุมัติ (v2 prompts) |
-| 2026-12-01 | MCP Server เขียนด้วย Go (go-sdk v1.7+) | เรียก Service Layer ตรง; SDK รองรับ Spec 2026-07-28 | รออนุมัติ |
+| 2026-12-01 | MCP Server เขียนด้วย Go (go-sdk v1.7+) | เรียก Service Layer ตรง; SDK รองรับ Spec 2026-07-28 | อนุมัติ 2026-12-09 (ผู้เรียนเลือกในบทที่ 19) |
+| 2026-12-09 | MCP รันด้วย flag `-mcp-addr` ใน `cmd/api` (ไม่แยก `cmd/mcp`); `internal/mcpapi` เรียก `*catalog.Service` ตัวเดียวกับ REST; ปัก SDK v1.9.1 (go directive 1.25.0 ไม่ต้องแก้ go.mod ของเรา) | ใช้ข้อมูลและกฎชุดเดียวกัน (รวม memory store); SDK ล่าสุดที่ตรวจจากซอร์สจริง | อนุมัติ 2026-12-09 (flag); ปักเวอร์ชัน รออนุมัติ |
+| 2026-12-09 | MCP: `Stateless: true`, `JSONResponse: true`, ฟังเฉพาะ loopback (ปฏิเสธ `0.0.0.0` และชื่อโดเมนที่ไม่ใช่ localhost), `CrossOriginProtection`, body ≤ 64 KiB, timeout 5 วินาทีต่อ call, tool ทั้งหมด `ReadOnlyHint`; error ผิดกฎ = tool error, error ภายใน = ข้อความคงที่ + log; ไม่ส่ง `description` ของสินค้า; ราคาเป็นสตางค์เท่านั้น | ยังไม่มี login ของ agent; กัน DNS rebinding/CSRF; กัน prompt injection ผ่านข้อความผู้ขาย | รออนุมัติ |
+| 2026-12-09 | ย้าย cursor ไป `internal/cursor` (`Encode`/`Decode`/`ErrBad`) ใช้ร่วม REST และ MCP | MCP import `httpapi` ไม่ได้ และไม่ควรมี cursor สองแบบ | ทำแล้ว (test เดิมย้ายไปด้วย) |
 | 2026-12-01 | sqlc + pgx | Type-safe, SQL โปร่งใส | **แก้แล้ว 2026-12-05: ใช้ pgx ตรง ๆ ในบทที่ 3** (sqlc รันใน sandbox ไม่ได้) sqlc เป็น refactor ทางเลือกภายหลัง |
 | 2026-12-05 | POST /products: เซิร์ฟเวอร์ออก ID (`p_`+crypto/rand 128 บิต), body ≤ 64 KiB, DisallowUnknownFields, 400/413/415/422 | กัน upsert เขียนทับ, กัน body ใหญ่/typo | รออนุมัติ |
 | 2026-12-05 | เลื่อน pagination จากบทที่ 4 ไปบทที่ 5 | ต้องแก้ Repository interface + โค้ด pgx ที่ยังคอมไพล์จริงไม่ได้ | ทำแล้ว (บทที่ 5) |
@@ -72,6 +75,7 @@
 | PostgreSQL | 19.0 GA (2026-11-19); 18.7; 16.x (ทดสอบ 16.15, ซัพพอร์ตถึง 2028-11-09) | 2026-12-04 | https://www.postgresql.org/support/versioning |
 | pgx v5 | v5.13.0 (ใน go.mod); go directive = 1.25.7; toolchain = go1.26.11 | 2026-12-08 | api/go.mod |
 | Go (ที่ใช้ทดสอบ) | go1.27.4 windows/amd64; `-race` รันใน image golang:1.26 (ก่อนหน้านี้ใช้ 1.25); go.mod = 1.25.7, toolchain go1.26.11 (CI ใช้ตัวนี้) | 2026-12-08 | เครื่องผู้เรียน |
+| MCP Go SDK (ที่ใช้จริง) | v1.9.1 (go directive 1.25.0; จาก `go list -m -versions` 2026-12-09, ซอร์ส `streamable.go` อ่านแล้ว) | 2026-12-09 | proxy.golang.org / api/go.mod |
 | anthropic (Python SDK) | 1.17.0; pydantic 2.14.4; pytest 9.2.0; ruff 0.17.6; Python 3.12.1; uv 0.7.14 | 2026-12-09 | agent/uv.lock |
 
 ## Done
@@ -128,6 +132,8 @@
 - [x] บทที่ 18 Retry, Rate Limit, Provider Adapter (lessons/w4-18-retry-ratelimit-adapter.md): agent/ `retry.py`, `ratelimit.py`, `LLMError` มี status/retry_after, `providers.anthropic_client` (SDK retry ปิด), `Retry-After` ใน 429 ของ `/chat` — ruff format/check, pytest 274 ผ่าน 1 skip บนเครื่อง; deadline ของ retry นับทั้งคำถาม (ผล review ของ Opus ใน PR #29 แก้ 5 ข้อแล้ว รอ review ซ้ำ); **ไม่ได้เรียก API จริง**
 - [x] Exercise บทที่ 18 (แสดงเวลารอจาก `Retry-After` ใน `/chat`) และ Knowledge Check — Claude ใส่ใน web/ ตามคำขอผู้เรียน (9 ธ.ค. 2026); web: format:check, lint, vitest 125 กรณี, build ผ่านบนเครื่อง; **ไม่ได้ลองในเบราว์เซอร์**
 
+- [x] บทที่ 19 MCP Server แบบอ่านอย่างเดียว (lessons/w5-19-mcp-readonly-server.md): `internal/mcpapi` (3 tool), `internal/cursor`, flag `-mcp-addr` — gofmt, vet, golangci-lint v2.15.0 (0 issues), `go test -count=1 ./...` ผ่าน; govulncheck ไม่พบช่องโหว่ที่เรียกใช้ (3 รายการใน x/crypto เดิม); curl กับ server จริง (memory store): tools/list, ค้นหา, limit=500 → isError, GET 405, Host แปลก 403, 0.0.0.0 ถูกปฏิเสธ; ผล review ของ Opus ใน PR #31 แก้แล้ว: เปิดพอร์ตทั้งสองก่อนรับงาน (`listenAll`) และปิดพร้อมกัน (`shutdownAll`), จับ panic ใน tool (SDK ไม่จับ จะทำให้ process ตาย), `OpenWorldHint: false`, แก้บทเรียนที่ว่า schema ไม่ผ่านเป็น protocol error (จริง ๆ เป็น tool error), test เข้มขึ้น, ห้าม `-mcp-addr` ใช้พอร์ตเดียวกับ `-addr` (Windows bind พอร์ตซ้ำได้ ไม่ได้ทดสอบจริง), log stack ของ panic; review ซ้ำแล้วไม่พบบั๊กใหม่; **ไม่ได้รัน `-race` และ integration test; ไม่ได้ลอง MCP Inspector หรือ host จริง**
+- [x] Exercise บทที่ 19 (`list_in_stock_products`) และ Knowledge Check — Claude ใส่ใน api/ ตามคำขอผู้เรียน (9 ธ.ค. 2026)
 - [x] ลอง Gemini จริงและหน้า `/chat` ตอนโดน 429 (9 ธ.ค. 2026, หลัง PR #29): Chrome headless, API/agent/Vite บนพอร์ตส่วนตัว 18080/18090/15173 (ไม่แตะ process ของผู้เรียน); Gemini ตอบถูกและเรียก tool ได้; log เห็น `model retry attempt=2 status=429 wait=0.9`; Gemini 429 ไม่มี `Retry-After` หรือ header limit; rate limit ของเราขึ้นข้อความ, นับถอยหลัง 44→41 วินาที, ปุ่มถามและลองใหม่ปิดแล้วเปิดเมื่อครบ; ไม่ได้ลอง Firefox, Safari, screen reader, Anthropic
 - [x] แก้ backoff ของ 429 ที่ไม่มี `Retry-After` (branch `worktree-retry-429-floor`): full jitter รอแค่ 0.1–0.9 วินาที ลองครบ 3 ครั้งใน ~1 วินาที จึงเพิ่ม `RATE_LIMIT_FLOOR` 5 วินาที (`RetryPolicy.rate_limit_floor`) บวก jitter เดิม ใช้เฉพาะ 429 ที่ไม่มี header (รอ 5–6 แล้ว 5–7 วินาที); 503 และ `Retry-After` (สั้นหรือยาวกว่า floor ก็เชื่อ header) ไม่เปลี่ยน; กรณีแย่สุด 6+7 วินาทีอยู่ใน deadline 20 วินาทีเมื่อ call เร็ว (call ช้าหรือ tool round ก่อนหน้าใช้ deadline หมดได้ — มี test); หลัง sleep เรียก `on_retry` (ping) อีกครั้งก่อนส่ง request ที่เสียเงิน — ตรวจแบบพยายามที่สุด: การเขียนครั้งแรกหลังเบราว์เซอร์ปิดมักสำเร็จ (วิเคราะห์จาก TCP ไม่ได้ลองกับ socket จริง) เบราว์เซอร์ที่ปิดระหว่างรอจึงอาจถูกรู้ช้าไป 1 ครั้งเขียน หลังส่ง request ไปแล้ว; ทางแก้จริงคือ peek socket (`select` + `MSG_PEEK`) ยังไม่ทำ; ผลของ review ใน PR #30 แก้แล้ว; ruff format/check และ pytest 280 ผ่าน 1 skip; **ยังไม่ได้ลองกับ Gemini จริงหลังแก้**, floor 5 วินาทีเป็นค่าเดา อาจยังไม่พอกับ limit ที่นับเป็นนาที; ข้อแลกเปลี่ยน: คำถามที่โดน 429 ถือ slot (จาก 2) นานขึ้นเป็น ~11–13 วินาที ถ้าสองคนโดนพร้อมกัน คนอื่นได้ 503 ช่วงนั้น; Gemini น่าจะใส่คำใบ้ (`retryDelay`) ไว้ใน JSON body ไม่ใช่ header — ยังไม่ได้ตรวจกับ endpoint แบบ OpenAI-compatible และโค้ดอ่านแค่ header
 
@@ -162,6 +168,8 @@
 - เวลาเรียนจริงต่อสัปดาห์ 6 วันหรือน้อยกว่า (ถ้า 5 วัน งบเหลือ ~140 ชม. ต้องตัดเพิ่ม)
 
 ## Known Issues
+- MCP server: ไม่มี login/scope และไม่มี rate limit (ปลอดภัยเพราะฟังเฉพาะ loopback เท่านั้น); ยังไม่ทราบว่า MCP client ตัวไหนรองรับ spec 2026-07-28 แบบ stateless; SDK v1.9.1 เพิ่ม dependency ทางอ้อมหลายตัว (jsonschema-go, golang-jwt, x/oauth2, segmentio/encoding, x/time) ที่ยังไม่ได้ตรวจใบอนุญาต/ประวัติ
+- govulncheck พบ GO-2026-5932/6354/6355 ใน golang.org/x/crypto v0.55.0 (โค้ดไม่เรียก); ตรวจว่ามีรุ่นที่แก้แล้วที่ใช้ได้กับ go directive ปัจจุบันหรือไม่
 - agent/ เรียก Gemini จริงแล้ว (`gemini-3.5-flash-lite`, บทที่ 18: ตอบถูก, retry ทำงานกับ 429, Gemini ไม่ส่ง `Retry-After`) แต่ **ยังไม่เคยเรียก Anthropic จริง**: ไม่ยืนยันว่า request ถูกรับ, `Retry-After`/529 จริงเป็นอย่างไร, หรือ model แปลไทยถูก (กับ haiku โค้ดไม่ส่ง fallbacks เพราะเอกสาร SDK ว่าไม่มีผล)
 - `price_satang` ไม่มี index
 - assistant ขอหน้าถัดไปไม่ได้ และไม่ตรวจว่าราคาในคำตอบตรงกับผล tool
@@ -240,6 +248,8 @@
 | lessons/w4-16-tool-calling.md | บทที่ 16 |
 | lessons/w4-17-streaming-chat.md | บทที่ 17 |
 | lessons/w4-18-retry-ratelimit-adapter.md | บทที่ 18 |
+| lessons/w5-19-mcp-readonly-server.md | บทที่ 19 |
+| api/internal/mcpapi/, api/internal/cursor/ | MCP adapter (tool ↔ catalog.Service); cursor ที่ REST และ MCP ใช้ร่วมกัน |
 | agent/ | Python: SearchPlan, assistant ที่ค้นสินค้าผ่าน tool calling และ chat server (`server.py`, `session.py`, `chat_events.py`) |
 | web/src/chat/, web/src/api/chat.ts | หน้า `/chat`: อ่าน stream, state, ข้อความ error |
 | api/internal/cart/ | ตะกร้า: Service, Repository; carttest = contract suite |

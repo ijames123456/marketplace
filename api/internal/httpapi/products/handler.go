@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/ijames123456/marketplace/api/internal/catalog"
+	"github.com/ijames123456/marketplace/api/internal/cursor"
 	"github.com/ijames123456/marketplace/api/internal/httpapi/httpx"
 )
 
@@ -70,7 +71,7 @@ func (h *Handler) parseSearch(w http.ResponseWriter, r *http.Request) (catalog.S
 	if !ok {
 		return none, false
 	}
-	after, err := decodeCursor(params.Get("cursor"))
+	after, err := cursor.Decode(params.Get("cursor"))
 	if err != nil {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, `query parameter "cursor" is not valid: use the next_cursor value of a previous response`, nil)
 		return none, false
@@ -125,7 +126,7 @@ func (h *Handler) listProducts(w http.ResponseWriter, r *http.Request) {
 		items = append(items, httpx.ToProduct(p))
 	}
 	resp := ListResponse{Items: items}
-	if c := encodeCursor(page.NextAfter); c != "" {
+	if c := cursor.Encode(page.NextAfter); c != "" {
 		resp.NextCursor = &c
 	}
 	h.rsp.JSON(w, r, http.StatusOK, resp)

@@ -7,9 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/ijames123456/marketplace/api/internal/cart"
 	"github.com/ijames123456/marketplace/api/internal/catalog"
 	"github.com/ijames123456/marketplace/api/internal/httpapi"
+	"github.com/ijames123456/marketplace/api/internal/mcpapi"
 	"github.com/ijames123456/marketplace/api/internal/postgres"
 )
 
@@ -40,6 +43,7 @@ func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
 	store := flag.String("store", "memory", `where data lives: "memory" (lost on exit) or "postgres" (needs DATABASE_URL)`)
 	docs := flag.Bool("docs", false, "serve Swagger UI at /docs (development only)")
+	mcpAddr := flag.String("mcp-addr", "", `serve read-only MCP tools at /mcp on this loopback address, for example "127.0.0.1:8081" (empty = off)`)
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -85,29 +89,147 @@ func run() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	serveErr := make(chan error, 1)
-	go func() {
-		logger.Info("listening", "addr", srv.Addr)
-		serveErr <- srv.ListenAndServe()
-	}()
+	servers := []*http.Server{srv}
+	if *mcpAddr != "" {
+		if err := requireOtherPort(*addr, *mcpAddr); err != nil {
+			return err
+		}
+		mcpSrv, err := newMCPServer(*mcpAddr, svc, logger)
+		if err != nil {
+			return err
+		}
+		servers = append(servers, mcpSrv)
+	}
+
+	// Bind every port BEFORE serving anything: if the second port is busy we
+	// fail here, while nothing is in flight, instead of after REST has already
+	// accepted requests that the deferred closeStore would then cut off.
+	listeners, err := listenAll(servers)
+	if err != nil {
+		return err
+	}
+
+	serveErr := make(chan error, len(servers))
+	for i, s := range servers {
+		go func() {
+			logger.Info("listening", "addr", listeners[i].Addr().String())
+			serveErr <- s.Serve(listeners[i])
+		}()
+	}
 
 	select {
 	case err := <-serveErr:
-		return err // failed to start, for example the port is already in use
+		// One server died: stop the others too instead of leaving them running.
+		return errors.Join(err, shutdownAll(servers))
 	case <-ctx.Done():
 	}
 
 	stop() // restore default behaviour: a second Ctrl+C now kills the process immediately
 	logger.Info("shutting down")
 
-	// Stop accepting new connections, let in-flight requests finish (max 10s).
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("graceful shutdown: %w", err)
+	if err := shutdownAll(servers); err != nil {
+		return err
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+// listenAll opens a TCP listener for the Addr of every server in servers. If
+// one fails, it closes the listeners already opened and returns the error, so
+// the caller never has half of the servers bound. It returns the listeners in
+// the same order as servers.
+func listenAll(servers []*http.Server) ([]net.Listener, error) {
+	listeners := make([]net.Listener, 0, len(servers))
+	for _, s := range servers {
+		ln, err := net.Listen("tcp", s.Addr)
+		if err != nil {
+			for _, open := range listeners {
+				_ = open.Close() // best effort: we are already returning an error
+			}
+			return nil, err
+		}
+		listeners = append(listeners, ln)
+	}
+	return listeners, nil
+}
+
+// shutdownAll stops accepting new connections on every server in servers and
+// lets in-flight requests finish (max 10s, shared). The servers shut down at
+// the same time, and one slow server cannot stop the others from being shut
+// down. It returns nil, or every failure joined.
+func shutdownAll(servers []*http.Server) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	errs := make([]error, len(servers))
+	var wg sync.WaitGroup
+	for i, s := range servers {
+		wg.Go(func() {
+			if err := s.Shutdown(ctx); err != nil {
+				errs[i] = fmt.Errorf("graceful shutdown of %s: %w", s.Addr, err)
+			}
+		})
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+// newMCPServer builds the HTTP server for the MCP adapter. addr must be a
+// loopback host:port (see requireLoopback); svc is the same catalog Service
+// the REST API uses, so both adapters apply the same rules to the same data.
+// It returns the server (not started) or an error for a non-loopback addr.
+func newMCPServer(addr string, svc *catalog.Service, logger *slog.Logger) (*http.Server, error) {
+	if err := requireLoopback(addr); err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", mcpapi.NewHandler(svc, logger))
+	return &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}, nil
+}
+
+// requireOtherPort refuses an MCP address that uses the same port as the REST
+// address. On Windows two sockets can bind the same port (for example ":8080"
+// and "127.0.0.1:8080"), and loopback traffic would then reach MCP instead of
+// REST. restAddr and mcpAddr are host:port values; it returns nil, or an error
+// when both give the same port or one cannot be parsed.
+func requireOtherPort(restAddr, mcpAddr string) error {
+	_, restPort, err := net.SplitHostPort(restAddr)
+	if err != nil {
+		return fmt.Errorf("-addr %q: %w", restAddr, err)
+	}
+	_, mcpPort, err := net.SplitHostPort(mcpAddr)
+	if err != nil {
+		return fmt.Errorf("-mcp-addr %q: %w", mcpAddr, err)
+	}
+	if restPort == mcpPort {
+		return fmt.Errorf("-mcp-addr %q uses the same port as -addr %q: pick another port", mcpAddr, restAddr)
+	}
+	return nil
+}
+
+// requireLoopback accepts addr (host:port) only when its host is a loopback IP
+// address or "localhost". MCP has no login yet, so anyone who can reach the
+// port can read the catalog; binding to 127.0.0.1 keeps it to this machine.
+// A name other than "localhost" is refused rather than resolved, because a
+// DNS answer can change. It returns nil, or an error that explains the rule.
+func requireLoopback(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("-mcp-addr %q: %w", addr, err)
+	}
+	if host == "localhost" {
+		return nil
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return nil
+	}
+	return fmt.Errorf("-mcp-addr %q: MCP has no authentication yet, so it only listens on loopback (127.0.0.1, [::1] or localhost)", addr)
 }
 
 // stores holds the repositories of one storage backend.
