@@ -1,0 +1,32 @@
+[project]
+name = "marketplace-agent"
+version = "0.1.0"
+description = "LLM side of the marketplace: shopping text to a validated search plan"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=1,<2",
+    "pydantic>=2,<3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# D enforces "every function has a docstring"; C90 limits branching, which partly enforces "no nesting".
+select = ["E", "F", "I", "B", "UP", "D", "C90"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 5
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

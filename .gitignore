@@ -12,11 +12,13 @@
 *.out
 coverage.*
 
-# Planned web/ and agent/ folders
+# web/ and agent/
 node_modules/
 dist/
 __pycache__/
 .venv/
+.pytest_cache/
+.ruff_cache/
 
 # Editor and OS
 .vscode/

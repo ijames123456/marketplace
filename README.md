@@ -2,7 +2,7 @@
 
 A marketplace designed so that people and AI agents share one set of business logic. It is the capstone of an 8-week learning plan ([ROADMAP.md](ROADMAP.md), in Thai).
 
-**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. Checkout, MCP, agent and payment are not built yet.
+**Status:** the Product Catalog REST API (Go + PostgreSQL) and a React web UI (product list and detail, register, log in, log out, cart) work. Login uses a session cookie. `agent/` (Python) turns a shopping request into a validated search plan; it does not call the API yet, and it has not been run against the real Claude API. Checkout, MCP, the agent loop and payment are not built yet.
 
 > ⚠️ Any registered user can create products, and there is no rate limiting. Use it on a development machine only; do not expose it to the internet.
 
@@ -86,6 +86,26 @@ The dev server forwards `/api` to `http://localhost:8080`; set `API_URL` to use 
 
 `/register` creates an account and `/login` logs in. The session token lives only in the `HttpOnly` cookie; the page never stores it. The `Secure` cookie on `http://localhost` was checked in Chrome 158 and Edge 158, not in Firefox or Safari. Do not set `changeOrigin` on the Vite proxy: the API's CSRF check can then reject requests from browsers that send no `Sec-Fetch-Site` header.
 
+## Agent (Python)
+
+Requires [uv](https://docs.astral.sh/uv/). The tests need no API key and make no calls.
+
+```bash
+cd agent
+uv sync
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest
+```
+
+A real call is billed. Set `ANTHROPIC_API_KEY` in the environment (`.env` is not loaded), then:
+
+```bash
+uv run python -m marketplace_agent.cli "หาหูฟังไม่เกิน 2,000 บาท"
+```
+
+`AGENT_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is cheaper), `AGENT_EFFORT` and `AGENT_FALLBACKS=off` are optional.
+
 ## API
 
 The full contract is in [api/openapi.yaml](api/openapi.yaml).
@@ -161,6 +181,7 @@ docker run --rm --network api_default -v go-mod:/go/pkg/mod -v go-build:/root/.c
 | Keyset pagination | Does not slow down on deep pages; inserts do not cause repeated rows | No jumping to page N, no total count, ordered by ID only |
 | Session cookie, not JWT | Logout takes effect at once; page scripts cannot read it | One database lookup per authenticated request |
 | A cart reserves no stock | Abandoned carts cannot block sales | Checkout must check stock and price again |
+| The model extracts, code converts money | Arithmetic is testable; model output is validated like a request body | The schema and the Pydantic model are kept in step by a test |
 | Store chosen by flag | No silent fallback to memory | Must be set explicitly |
 
 ## More documents
