@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import select
 import socket
 import struct
 import threading
@@ -583,7 +584,11 @@ def test_a_browser_that_leaves_during_the_wait_costs_no_second_call() -> None:
         # Read what was sent (the status line, headers and the ping): a close with unread
         # data makes the OS send a reset, and a reset fails the next write. A clean close
         # is the case that only the socket check can see.
-        client_box[0].recv(4096)
+        received = b""
+        while b": ping" not in received:
+            chunk = client_box[0].recv(4096)
+            assert chunk, "the server closed before sending the ping"
+            received += chunk
         client_box[0].close()
         time.sleep(0.2)
         slept.set()
@@ -609,22 +614,41 @@ def test_a_browser_that_stays_gets_the_retry() -> None:
 
 
 def test_peer_left_sees_what_a_write_cannot() -> None:
-    """Open and silent is not gone; a pending byte is not consumed; a close and a reset are."""
+    """Open and silent is not gone; a pending byte is not consumed; a close is."""
     mine, theirs = socket.socketpair()
     try:
         assert peer_left(mine) is False
         theirs.sendall(b"x")
+        # On Windows a socketpair runs over TCP: the byte may still be on its way, and the
+        # "not consumed" check below would pass without proving anything. Wait for it.
+        mine.settimeout(5)
+        assert select.select([mine], [], [], 5)[0]
         assert peer_left(mine) is False
         assert mine.recv(1) == b"x"
         theirs.close()
+        assert select.select([mine], [], [], 5)[0]
         assert peer_left(mine) is True
         assert peer_left(mine) is True
     finally:
         mine.close()
 
 
+def test_peer_left_sees_a_reset() -> None:
+    """A reset (linger 0 close) is gone too; recv raises there, and that is not a crash."""
+    mine, theirs = socket.socketpair()
+    try:
+        # The struct is two shorts on Windows and two ints elsewhere.
+        layout = "HH" if os.name == "nt" else "ii"
+        theirs.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack(layout, 1, 0))
+        theirs.close()
+        assert select.select([mine], [], [], 5)[0]
+        assert peer_left(mine) is True
+    finally:
+        mine.close()
+
+
 def test_peer_left_on_a_closed_socket() -> None:
-    """Our own closed socket raises inside select; that counts as gone, not as a crash."""
+    """Our own closed socket has descriptor -1 and raises; that counts as gone, not a crash."""
     mine, theirs = socket.socketpair()
     theirs.close()
     mine.close()

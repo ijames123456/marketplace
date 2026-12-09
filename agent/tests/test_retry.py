@@ -14,6 +14,7 @@ from marketplace_agent.extract import InvalidOutputError, RefusedError
 from marketplace_agent.openai_compat import (
     ChatClient,
     LLMError,
+    hinted_wait,
     parse_retry_after,
     parse_retry_delay,
 )
@@ -489,7 +490,7 @@ def test_the_real_gemini_body_gives_its_retry_delay() -> None:
 
 @pytest.mark.parametrize(
     "delay",
-    ["-1s", "4", "4m", "1e3s", "nans", "infs", " 4s", "4s ", "", 4, None, ["4s"], "9999999s"],
+    ["-1s", "4", "4m", "1e3s", "nans", "infs", " 4s", "4s ", "", 4, None, ["4s"], "٤s"],
 )
 def test_a_bad_retry_delay_is_ignored(delay: Any) -> None:
     """Only digits then "s" are believed; anything else leaves the backoff to us.
@@ -543,9 +544,26 @@ def test_the_adapter_reads_the_hint_from_a_gemini_429_body() -> None:
     reply = httpx2.Response(429, json=GEMINI_429)
     with pytest.raises(LLMError) as caught:
         adapter_for(reply).create(model="m", max_tokens=1, system="s", messages=[])
-    assert (caught.value.status, caught.value.retry_after) == (429, 4.0)
+    # 4 s from the body plus the 1 s margin for Gemini cutting the delay to whole seconds.
+    assert (caught.value.status, caught.value.retry_after) == (429, 5.0)
     assert "RESOURCE_EXHAUSTED" not in str(caught.value)
-    assert transient(caught.value) == Transient(429, 4.0)
+    assert transient(caught.value) == Transient(429, 5.0)
+
+
+def test_a_huge_hint_is_huge_not_missing() -> None:
+    """However many digits, a hint above what we sleep gives up; it never gets the floor."""
+    for digits in ["999999", "9999999", "9" * 400]:
+        hint = parse_retry_delay(gemini_with(digits + "s"))
+        assert hint is not None
+        assert hint > POLICY.max_retry_after
+        error = LLMError("x", 429, hint)
+        assert next_delay(error, 0, 0.0, POLICY, FakeClock(), lower) is None
+
+
+def test_a_zero_hint_still_waits_the_margin() -> None:
+    """Gemini writes "0s" for a wait under one second; waiting nothing would be early."""
+    assert hinted_wait(gemini_with("0s")) == 1.0
+    assert hinted_wait("not json") is None
 
 
 def test_the_header_wins_over_the_body() -> None:

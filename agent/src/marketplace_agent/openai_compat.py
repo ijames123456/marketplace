@@ -65,10 +65,18 @@ def parse_retry_after(value: str | None) -> float | None:
     return seconds if 0 <= seconds < float("inf") else None
 
 
-# A protobuf Duration as Google writes it: seconds, maybe with decimals, then "s".
-_DURATION = re.compile(r"\d{1,6}(?:\.\d{1,9})?s")
+# A protobuf Duration as Google writes it: seconds, maybe with decimals, then "s". ASCII
+# digits only: \d would also take digits of other scripts. Any number of digits matches, so
+# a huge hint is read as huge (and the retry gives up) instead of as "no hint" (and retries).
+_DURATION = re.compile(r"[0-9]+(?:\.[0-9]{1,9})?s")
+# float() of a very long digit string is inf; this keeps the result finite and still far
+# above any wait we would sleep.
+_HUGE_SECONDS = 1e9
 # An error body is a few hundred bytes. Anything larger is not worth parsing for a hint.
 _MAX_ERROR_BODY = 65_536
+# Gemini cuts retryDelay down to whole seconds (a message saying "retry in 4.81s" came with
+# "4s"; a wait under one second comes as "0s"), so waiting exactly the hint can be early.
+RETRY_DELAY_MARGIN = 1.0
 
 
 def _retry_info_delay(details: Any) -> float | None:
@@ -87,7 +95,7 @@ def _retry_info_delay(details: Any) -> float | None:
             continue
         delay = item.get("retryDelay")
         if isinstance(delay, str) and _DURATION.fullmatch(delay):
-            return float(delay[:-1])
+            return min(float(delay[:-1]), _HUGE_SECONDS)
     return None
 
 
@@ -113,6 +121,19 @@ def parse_retry_delay(body: str) -> float | None:
         data = data[0]
     error = data.get("error") if isinstance(data, dict) else None
     return _retry_info_delay(error.get("details")) if isinstance(error, dict) else None
+
+
+def hinted_wait(body: str) -> float | None:
+    """Turn the hint in a 429 body into a wait we can trust.
+
+    Args:
+        body: the response text.
+
+    Returns:
+        The hint plus RETRY_DELAY_MARGIN, or None when the body holds no hint.
+    """
+    delay = parse_retry_delay(body)
+    return None if delay is None else delay + RETRY_DELAY_MARGIN
 
 
 def _field(block: Any, name: str) -> Any:
@@ -532,7 +553,7 @@ class ChatClient:
             # The header first, as the standard says; Gemini sends the hint in the body instead.
             retry_after = parse_retry_after(response.headers.get("retry-after"))
             if retry_after is None and response.status_code == 429:
-                retry_after = parse_retry_delay(response.text)
+                retry_after = hinted_wait(response.text)
             raise LLMError(
                 f"model API returned {response.status_code}", response.status_code, retry_after
             )

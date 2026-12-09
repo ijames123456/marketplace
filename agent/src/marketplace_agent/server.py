@@ -9,7 +9,7 @@ import json
 import logging
 import math
 import os
-import select
+import selectors
 import socket
 import sys
 import threading
@@ -300,6 +300,11 @@ def peer_left(sock: socket.socket) -> bool:
     The question was read in full before the stream began and a browser sends nothing
     more while it waits, so a readable socket means end-of-file or a reset.
 
+    Assumptions, both true today: the connection is plain TCP (an SSLSocket refuses
+    `recv` with flags, so this would report "gone" for every client), and the client does
+    not close only its sending side after the request (an HTTP/1.0 tool that did would be
+    read as gone and lose its retries). Browsers and the Vite proxy do neither.
+
     Args:
         sock: the connection of the request.
 
@@ -307,14 +312,17 @@ def peer_left(sock: socket.socket) -> bool:
         True when the peer closed or reset the connection.
     """
     try:
-        readable, _, _ = select.select([sock], [], [], 0)
-        if not readable:
-            return False
+        # selectors, not select.select: select cannot take a descriptor number of 1024 or
+        # more on Linux, and a server with many open connections could reach it.
+        with selectors.DefaultSelector() as selector:
+            selector.register(sock, selectors.EVENT_READ)
+            if not selector.select(timeout=0):
+                return False
         # PEEK leaves any byte in place; b"" is end-of-file.
         return sock.recv(1, socket.MSG_PEEK) == b""
     except (OSError, ValueError):
-        # A reset raises OSError. A socket that is already closed raises OSError on Windows
-        # and ValueError (file descriptor -1) elsewhere. Either way nobody is there.
+        # A reset raises OSError. A socket that is already closed has descriptor -1 and
+        # raises ValueError (measured on Windows; the same elsewhere). Nobody is there.
         return True
 
 
