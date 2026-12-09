@@ -6,6 +6,7 @@ import os
 import socket
 import struct
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.client import HTTPConnection
@@ -22,7 +23,7 @@ from marketplace_agent.config import Settings, load_agent_addr
 from marketplace_agent.openai_compat import LLMError
 from marketplace_agent.ratelimit import TokenBucketLimiter
 from marketplace_agent.retry import RetryPolicy
-from marketplace_agent.server import ChatDeps, ChatServer, make_sink
+from marketplace_agent.server import ChatDeps, ChatServer, make_sink, peer_left
 from marketplace_agent.session import session_token
 
 SETTINGS = Settings(model="claude-opus-5-5", effort="medium", use_fallbacks=True)
@@ -550,6 +551,84 @@ def test_a_transient_failure_is_retried_and_the_browser_is_pinged() -> None:
     # after the stream opens. A ping before any event can come only from the retry.
     assert body.startswith(": ping")
     assert len(waits) == 1
+
+
+def wait_until_released(server: ChatServer) -> None:
+    """Wait for the handler thread to finish and give its claim back.
+
+    Args:
+        server: the running server.
+    """
+    deadline = time.monotonic() + 10
+    while server.active_users and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.active_users == set()
+
+
+def test_a_browser_that_leaves_during_the_wait_costs_no_second_call() -> None:
+    """A plain close (FIN, no reset) during the sleep: a ping write would still succeed.
+
+    The check before the next request looks at the socket instead, so the model is called
+    once, not twice.
+    """
+    client_box: list[socket.socket] = []
+    slept = threading.Event()
+
+    def browser_leaves(seconds: float) -> None:
+        """Close the browser's side while the server "sleeps", then let the close arrive.
+
+        Args:
+            seconds: ignored.
+        """
+        # Read what was sent (the status line, headers and the ping): a close with unread
+        # data makes the OS send a reset, and a reset fails the next write. A clean close
+        # is the case that only the socket check can see.
+        client_box[0].recv(4096)
+        client_box[0].close()
+        time.sleep(0.2)
+        slept.set()
+
+    messages = FlakyMessages([LLMError("x", 503)], FakeMessages(response("ok")))
+    with running(messages, retry=RetryPolicy(), retry_sleep=browser_leaves) as (server, _):
+        client = socket.create_connection(("127.0.0.1", server.server_port), timeout=10)
+        client_box.append(client)
+        client.sendall(raw_request())
+        # Only after the retry wait began is the claim certainly taken and then given back.
+        assert slept.wait(10)
+        wait_until_released(server)
+    assert messages.enter_calls == 1
+
+
+def test_a_browser_that_stays_gets_the_retry() -> None:
+    """The same script with the browser still connected: the second call is made."""
+    messages = FlakyMessages([LLMError("x", 503)], FakeMessages(response("ok")))
+    with running(messages, retry=RetryPolicy(), retry_sleep=lambda seconds: None) as (server, _):
+        status, body, _ = send(server)
+    assert (status, events(body)[-1]) == (200, DONE)
+    assert messages.enter_calls == 2
+
+
+def test_peer_left_sees_what_a_write_cannot() -> None:
+    """Open and silent is not gone; a pending byte is not consumed; a close and a reset are."""
+    mine, theirs = socket.socketpair()
+    try:
+        assert peer_left(mine) is False
+        theirs.sendall(b"x")
+        assert peer_left(mine) is False
+        assert mine.recv(1) == b"x"
+        theirs.close()
+        assert peer_left(mine) is True
+        assert peer_left(mine) is True
+    finally:
+        mine.close()
+
+
+def test_peer_left_on_a_closed_socket() -> None:
+    """Our own closed socket raises inside select; that counts as gone, not as a crash."""
+    mine, theirs = socket.socketpair()
+    theirs.close()
+    mine.close()
+    assert peer_left(mine) is True
 
 
 def test_a_permanent_failure_is_not_retried() -> None:

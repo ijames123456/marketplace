@@ -1,5 +1,6 @@
 """Retry policy: which errors, how long to wait, and where it stops."""
 
+import json
 import logging
 from typing import Any
 
@@ -10,7 +11,12 @@ from fakes import FakeClock, FakeMessages, FakeStream, FlakyMessages, response
 
 from marketplace_agent.chat_events import ClientGone
 from marketplace_agent.extract import InvalidOutputError, RefusedError
-from marketplace_agent.openai_compat import ChatClient, LLMError, parse_retry_after
+from marketplace_agent.openai_compat import (
+    ChatClient,
+    LLMError,
+    parse_retry_after,
+    parse_retry_delay,
+)
 from marketplace_agent.retry import (
     RetryingMessages,
     RetryPolicy,
@@ -439,3 +445,126 @@ def test_the_adapter_reports_status_and_retry_after() -> None:
         client.create(model="m", max_tokens=1, system="s", messages=[])
     assert (caught.value.status, caught.value.retry_after) == (429, 3.0)
     assert "canary" not in str(caught.value)
+
+
+# The shape of a real free-tier 429 from Gemini (9 Dec 2026): a JSON array with one object,
+# the hint in details[].retryDelay and no Retry-After header. The long texts are shortened.
+GEMINI_429 = [
+    {
+        "error": {
+            "code": 429,
+            "message": "You exceeded your current quota. Please retry in 4.81438551s.",
+            "status": "RESOURCE_EXHAUSTED",
+            "details": [
+                {"@type": "type.googleapis.com/google.rpc.Help", "links": []},
+                {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": []},
+                {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "4s"},
+            ],
+        }
+    }
+]
+
+
+def gemini_with(delay: Any) -> str:
+    """Build a Gemini 429 body whose RetryInfo holds the given delay.
+
+    Args:
+        delay: the retryDelay value, of any type.
+
+    Returns:
+        The body text.
+    """
+    body = json.loads(json.dumps(GEMINI_429))
+    body[0]["error"]["details"][2]["retryDelay"] = delay
+    return json.dumps(body)
+
+
+def test_the_real_gemini_body_gives_its_retry_delay() -> None:
+    """The array form seen in practice, and the plain object form, both work."""
+    assert parse_retry_delay(json.dumps(GEMINI_429)) == 4.0
+    assert parse_retry_delay(json.dumps(GEMINI_429[0])) == 4.0
+    assert parse_retry_delay(gemini_with("4.81438551s")) == pytest.approx(4.81438551)
+    assert parse_retry_delay(gemini_with("0s")) == 0.0
+
+
+@pytest.mark.parametrize(
+    "delay",
+    ["-1s", "4", "4m", "1e3s", "nans", "infs", " 4s", "4s ", "", 4, None, ["4s"], "9999999s"],
+)
+def test_a_bad_retry_delay_is_ignored(delay: Any) -> None:
+    """Only digits then "s" are believed; anything else leaves the backoff to us.
+
+    Args:
+        delay: a retryDelay that is not a plain Duration.
+    """
+    assert parse_retry_delay(gemini_with(delay)) is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "",
+        "not json",
+        "[]",
+        "null",
+        "[1, 2]",
+        '{"error": "text"}',
+        '{"error": {"details": "x"}}',
+        '{"error": {"details": [1, null, "x"]}}',
+        '{"error": {"details": [{"@type": "type.googleapis.com/google.rpc.Help"}]}}',
+        "[" * 5000,
+        '{"error": {"details": []}}' + " " * 70_000,
+    ],
+)
+def test_a_body_that_is_not_a_google_error_gives_nothing(body: str) -> None:
+    """Untrusted text never raises: it only yields no hint.
+
+    Args:
+        body: a response text of the wrong shape.
+    """
+    assert parse_retry_delay(body) is None
+
+
+def adapter_for(reply: httpx2.Response) -> ChatClient:
+    """Build a ChatClient whose endpoint always answers the same way.
+
+    Args:
+        reply: the response to give.
+
+    Returns:
+        The client.
+    """
+    transport = httpx2.MockTransport(lambda request: reply)
+    return ChatClient("https://llm.test/v1", "k", http=httpx2.Client(transport=transport))
+
+
+def test_the_adapter_reads_the_hint_from_a_gemini_429_body() -> None:
+    """No header, a hint in the body: the policy gets 4 s, and the body is not kept."""
+    reply = httpx2.Response(429, json=GEMINI_429)
+    with pytest.raises(LLMError) as caught:
+        adapter_for(reply).create(model="m", max_tokens=1, system="s", messages=[])
+    assert (caught.value.status, caught.value.retry_after) == (429, 4.0)
+    assert "RESOURCE_EXHAUSTED" not in str(caught.value)
+    assert transient(caught.value) == Transient(429, 4.0)
+
+
+def test_the_header_wins_over_the_body() -> None:
+    """Retry-After is the standard; the body is only the fallback."""
+    reply = httpx2.Response(429, json=GEMINI_429, headers={"retry-after": "7"})
+    with pytest.raises(LLMError) as caught:
+        adapter_for(reply).create(model="m", max_tokens=1, system="s", messages=[])
+    assert caught.value.retry_after == 7.0
+
+
+def test_only_a_429_body_is_searched_for_a_hint() -> None:
+    """A 503 with the same body keeps the plain backoff."""
+    reply = httpx2.Response(503, json=GEMINI_429)
+    with pytest.raises(LLMError) as caught:
+        adapter_for(reply).create(model="m", max_tokens=1, system="s", messages=[])
+    assert caught.value.retry_after is None
+
+
+def test_a_body_hint_replaces_the_floor() -> None:
+    """With the 4 s hint the wait is max(jitter, 4), not the 5 s floor plus jitter."""
+    error = LLMError("x", 429, 4.0)
+    assert next_delay(error, 0, 0.0, POLICY, FakeClock(), lower) == 4.0
